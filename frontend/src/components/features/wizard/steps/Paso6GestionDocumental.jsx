@@ -19,7 +19,7 @@ const DOC_CONFIG = [
   },
 ];
 
-const Paso6GestionDocumental = ({ data, onChange, errors }) => {
+const Paso6GestionDocumental = ({ data, onChange, errors, uploading = {} }) => {
   const [dragging, setDragging] = useState(null);
 
   const handleFileSelect = (field) => {
@@ -61,6 +61,7 @@ const Paso6GestionDocumental = ({ data, onChange, errors }) => {
         {docs.map(({ field, label, icon: Icon, required, note }) => {
           const file = data[field];
           const hasError = errors[field];
+          const isUploading = Boolean(uploading[field]);
 
           return (
             <div
@@ -91,19 +92,20 @@ const Paso6GestionDocumental = ({ data, onChange, errors }) => {
                     <FileText size={16} strokeWidth={2.2} />
                   </div>
                   <div className="doc-file-info">
-                    <span className="doc-file-name">{file.name}</span>
+                  <span className="doc-file-name">{isUploading ? 'Guardando en el servidor...' : file.name}</span>
                     <span className="doc-file-size">
                       {(file.size / 1024).toFixed(1)} KB
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    className="doc-file-remove"
-                    onClick={() => handleRemove(field)}
-                    aria-label={`Eliminar ${label}`}
-                  >
-                    <X size={14} strokeWidth={2.5} />
-                  </button>
+                  {file.persisted ? (
+                    <button type="button" className="doc-file-remove" onClick={() => handleFileSelect(field)} aria-label={`Reemplazar ${label}`}>
+                      Reemplazar
+                    </button>
+                  ) : (
+                    <button type="button" className="doc-file-remove" onClick={() => handleRemove(field)} aria-label={`Eliminar ${label}`}>
+                      <X size={14} strokeWidth={2.5} />
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div
@@ -132,6 +134,10 @@ const Paso6GestionDocumental = ({ data, onChange, errors }) => {
                   </p>
                   <span className="doc-dropzone-hint">Solo archivos PDF</span>
                 </div>
+              )}
+
+              {file?.persisted && !isUploading && !hasError && (
+                <p className="doc-file-hint">Documento guardado en el servidor.</p>
               )}
 
               {hasError && (

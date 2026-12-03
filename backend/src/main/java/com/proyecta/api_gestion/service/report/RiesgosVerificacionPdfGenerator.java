@@ -66,7 +66,7 @@ public final class RiesgosVerificacionPdfGenerator {
         private void renderMeta(LocalDate corte) throws IOException {
             drawLabelValue("FILTRO:", "[Proyectos con cierre]", 690f, true);
             drawLabelValue("Fecha del reporte:", formatDate(corte), 650f, false);
-            drawLabelValue("Vigencia:", "[2024-2027]", 625f, false);
+            drawLabelValue("Vigencia:", "[" + corte.getYear() + "]", 625f, false);
             cursorY = 560f;
         }
     }

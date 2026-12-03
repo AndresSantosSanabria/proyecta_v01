@@ -123,7 +123,7 @@ const AdvanceReportUploadModal = ({ project, isOpen, onClose, onUploaded }) => {
               <span>
                 {isOverdue
                   ? `Vencido desde ${dueDate}`
-                  : `Fecha límite: ${dueDate}`}
+                  : `Fecha de corte: ${dueDate}`}
                 {project.periodo ? ` — ${project.periodo}` : ''}
               </span>
             </div>

@@ -897,7 +897,7 @@ const PlazoVencidoView = ({ project, completionStatus, onRefresh }) => {
               <strong>{project?.nombre || 'Proyecto sin nombre'}</strong>
             </article>
             <article className="project-onboarding__locked-card">
-              <span>Fecha limite</span>
+              <span>Fecha de corte</span>
               <strong style={{ color: '#dc3545' }}>
                 {completionStatus?.fechaLimiteCompletar || 'Sin fecha'}
               </strong>
@@ -1161,36 +1161,6 @@ const ProjectLifecycleGuard = () => {
     return raw;
   };
 
-  const uploadDocuments = async (projectId, documents) => {
-    const tipoMap = {
-      actaConstitucionPdf: 'ACTA_CONSTITUCION',
-      cronogramaPdf: 'CRONOGRAMA',
-      planComunicacionesPdf: 'PLAN_COMUNICACIONES',
-    };
-
-    const uploadErrors = [];
-
-    for (const [key, file] of Object.entries(documents)) {
-      if (!file) continue;
-      const tipo = tipoMap[key];
-      if (!tipo) continue;
-      try {
-        await documentService.cargarDocumento(projectId, tipo, file, 'Documento cargado durante el proceso de completar información del proyecto');
-      } catch (docError) {
-        const detail = docError?.response?.data?.detail
-          || docError?.response?.data?.message
-          || docError?.message
-          || `Error desconocido subiendo ${tipo}`;
-        console.error(`Error subiendo ${tipo}:`, docError);
-        uploadErrors.push(`${tipo}: ${detail}`);
-      }
-    }
-
-    if (uploadErrors.length > 0) {
-      throw new Error(`Error al cargar documentos: ${uploadErrors.join('; ')}`);
-    }
-  };
-
   const uploadRetroactiveEvidence = async (projectId, projectResponse, entregableFiles) => {
     if (!entregableFiles || Object.keys(entregableFiles).length === 0) return;
 
@@ -1234,8 +1204,6 @@ const ProjectLifecycleGuard = () => {
     setError('');
 
     try {
-      await uploadDocuments(projectId, documents);
-
       const response = await projectService.completeInitialInfo(projectId, payload);
       const updatedProject = unwrapPayload(response);
       setProject(updatedProject);

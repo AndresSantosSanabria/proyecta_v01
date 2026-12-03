@@ -10,16 +10,16 @@ import java.util.Optional;
 public interface ReporteService {
     List<ReporteConfigDTO> obtenerConfiguracionReportes();
     Optional<ReporteVistaPreviaDTO> obtenerVistaPrevia(String proyectoId);
-    List<ProyectoReporteResumenDTO> obtenerTodosLosProyectos();
-    List<ProyectoReporteResumenDTO> obtenerProyectosConRetrasos();
+    List<ProyectoReporteResumenDTO> obtenerTodosLosProyectos(String peti);
+    List<ProyectoReporteResumenDTO> obtenerProyectosConRetrasos(String peti);
     Optional<FuragReporteDTO> obtenerFurag(String proyectoId);
     List<RiesgoVerificacionReporteDTO> obtenerVerificacionRiesgos();
     List<PlanComunicacionesProyectoDTO> obtenerPortafolioPlanComunicaciones();
-    
+
     // Reportes Binarios
     byte[] generarReporteProyectoPdf(String id, String detailMode);
-    byte[] generarReportePortafolioPdf(String detailMode);
-    byte[] generarReporteProyectosConRetrasosPdf(String detailMode);
+    byte[] generarReportePortafolioPdf(String detailMode, String peti);
+    byte[] generarReporteProyectosConRetrasosPdf(String detailMode, String peti);
     byte[] generarReportePlanComunicacionesPdf(String detailMode);
     byte[] generarReporteFuragPdf(String proyectoId, String detailMode);
     byte[] generarReporteRiesgosPdf(String detailMode);

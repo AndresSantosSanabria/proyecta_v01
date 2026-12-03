@@ -649,25 +649,35 @@
 /* Tree Table */
 .tree-table-wrapper {
   overflow-x: auto;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  border-radius: 16px;
+  background: var(--bg-card);
 }
 
 .tree-table {
-  width: 100%;
+  width: max(100%, 1760px);
   border-collapse: collapse;
-  min-width: 1560px;
+  min-width: 1760px;
 }
 
 .tree-table.excel-table {
   table-layout: fixed;
 }
 
-.tree-table.excel-table th:first-child {
-  width: 30%;
-}
-
-.tree-table.excel-table th:last-child {
-  width: 124px;
-}
+.tree-table.excel-table th:nth-child(1) { width: 340px; }
+.tree-table.excel-table th:nth-child(2) { width: 112px; }
+.tree-table.excel-table th:nth-child(3) { width: 150px; }
+.tree-table.excel-table th:nth-child(4),
+.tree-table.excel-table th:nth-child(5) { width: 128px; }
+.tree-table.excel-table th:nth-child(6) { width: 154px; }
+.tree-table.excel-table th:nth-child(7) { width: 126px; }
+.tree-table.excel-table th:nth-child(8),
+.tree-table.excel-table th:nth-child(9) { width: 164px; }
+.tree-table.excel-table th:nth-child(10),
+.tree-table.excel-table th:nth-child(11) { width: 122px; }
+.tree-table.excel-table th:nth-child(12) { width: 190px; }
+.tree-table.excel-table th:nth-child(13) { width: 172px; }
 
 .tree-table.excel-table th {
   background: color-mix(in srgb, var(--bg-muted) 78%, var(--bg-card));
@@ -675,6 +685,9 @@
   padding: 0.95rem 1rem;
   text-align: center;
   font-size: 0.78rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-transform: none;
   letter-spacing: 0;
   font-weight: 800;
@@ -693,10 +706,11 @@
   font-size: 0.84rem;
   vertical-align: middle;
   color: var(--text-main);
+  overflow-wrap: anywhere;
 }
 
 .tree-table .col-node {
-  min-width: 360px;
+  min-width: 0;
   text-align: left;
 }
 
@@ -716,6 +730,43 @@
 .tree-table .col-acciones {
   min-width: 108px;
   text-align: center;
+}
+
+.tree-table td.action-col,
+.tree-table td.col-acciones {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--bg-card);
+  border-left: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  box-shadow: -10px 0 16px color-mix(in srgb, var(--bg-main) 45%, transparent);
+}
+
+.tree-table th.col-acciones {
+  position: sticky;
+  right: 0;
+  z-index: 3;
+  background: color-mix(in srgb, var(--bg-muted) 78%, var(--bg-card));
+  border-left: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  box-shadow: -10px 0 16px color-mix(in srgb, var(--bg-main) 45%, transparent);
+  white-space: nowrap;
+}
+
+.tree-table .row-root td.col-acciones,
+.tree-table .row-root td.action-col { background: color-mix(in srgb, var(--success) 10%, var(--bg-card)); }
+.tree-table .row-phase td.col-acciones,
+.tree-table .row-phase td.action-col { background: color-mix(in srgb, var(--bg-muted) 78%, var(--bg-card)); }
+.tree-table .row-milestone td.col-acciones,
+.tree-table .row-milestone td.action-col { background: color-mix(in srgb, var(--bg-card) 96%, var(--bg-main)); }
+.tree-table .row-deliverable td.col-acciones,
+.tree-table .row-deliverable td.action-col { background: color-mix(in srgb, var(--bg-main) 92%, var(--bg-card)); }
+
+/* Contenido de la columna de acciones */
+.tree-table td.col-acciones .action-icon-group,
+.tree-table td.action-col .action-icon-group {
+  width: 100%;
+  justify-content: center;
+  row-gap: 0.4rem;
 }
 
 /* Row Hierarchies */
@@ -751,6 +802,12 @@
 
 .clickable-row:hover {
   background-color: color-mix(in srgb, var(--primary-soft) 70%, transparent) !important;
+}
+
+/* La celda fija de acciones debe reaccionar al hover de la fila */
+.clickable-row:hover td.col-acciones,
+.clickable-row:hover td.action-col {
+  background: color-mix(in srgb, var(--primary-soft) 55%, var(--bg-card));
 }
 
 /* Nodos Jerárquicos y Badges */
@@ -1025,6 +1082,68 @@
   color: var(--text-main);
   font-size: 0.92rem;
   line-height: 1.2;
+}
+
+/* Fechas del entregable dentro de la celda del nodo */
+.tree-table .node-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.tree-table .node-dates span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+/* Métrica con chip de días de atraso debajo */
+.tree-table .metric-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.delay-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  background: color-mix(in srgb, var(--bg-card) 86%, var(--bg-main));
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
+.delay-chip.success {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 28%, var(--border-color));
+  background: color-mix(in srgb, var(--success) 12%, var(--bg-card));
+}
+
+.delay-chip.warning {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 28%, var(--border-color));
+  background: color-mix(in srgb, var(--warning) 12%, var(--bg-card));
+}
+
+.delay-chip.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border-color));
+  background: color-mix(in srgb, var(--danger) 12%, var(--bg-card));
 }
 
 .review-modal-overlay {
@@ -1743,7 +1862,9 @@
 .evidence-preview-overlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  /* Por encima de los modales de revision/historico (z-index 90) para que el PDF
+     siempre quede visible; por debajo de los overlays dedicados (evidencia, wizard). */
+  z-index: 95;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1997,72 +2118,19 @@
   }
 
   .tree-table-wrapper {
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
   .tree-table {
-    min-width: 0;
-    width: 100%;
-    border: 0;
+    min-width: 1760px;
+    width: 1760px;
   }
 
-  .tree-table thead {
-    display: none;
-  }
-
-  .tree-table,
-  .tree-table tbody,
-  .tree-table tr,
-  .tree-table td {
-    display: block;
-    width: 100%;
-  }
-
-  .tree-table tr {
-    margin-bottom: 10px;
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-sm);
-  }
-
-  .tree-table td {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  }
-
-  .tree-table td::before {
-    flex: 0 0 108px;
-    color: var(--text-soft);
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    line-height: 1.3;
-  }
-
-  .tree-table td:nth-child(1)::before { content: 'Meta / Proyecto'; }
-  .tree-table td:nth-child(2)::before { content: 'Ponderación'; }
-  .tree-table td:nth-child(3)::before { content: 'Programado'; }
-  .tree-table td:nth-child(4)::before { content: 'Avance'; }
-  .tree-table td:nth-child(5)::before { content: 'Diferencia'; }
-  .tree-table td:nth-child(6)::before { content: 'Estado'; }
-  .tree-table td:nth-child(7)::before { content: 'Total entregables'; }
-  .tree-table td:nth-child(8)::before { content: 'Programados a fecha límite'; }
-  .tree-table td:nth-child(9)::before { content: 'Entregados a fecha límite'; }
-  .tree-table td:nth-child(10)::before { content: 'Eficacia'; }
-  .tree-table td:nth-child(11)::before { content: 'Eficiencia'; }
-  .tree-table td:nth-child(12)::before { content: 'Dependencia'; }
-  .tree-table td.action-col::before { content: 'Acciones'; }
-
-  .tree-table td.col-node .node-title {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-
+  .tree-table thead { display: table-header-group; }
+  .tree-table, .tree-table tbody { display: table; width: 100%; }
+  .tree-table tr { display: table-row; }
+  .tree-table td { display: table-cell; width: auto; }
   .tree-table td .action-icon-group {
     width: 100%;
     flex-wrap: wrap;

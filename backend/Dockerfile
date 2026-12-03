@@ -1,5 +1,5 @@
 # ---------- Build ----------
-FROM maven:3-eclipse-temurin-25 AS build
+FROM docker.io/library/maven:3-eclipse-temurin-25 AS build
 WORKDIR /app
 RUN java -version 2>&1 | grep -F '25.0.5.1+2'
 COPY pom.xml .
@@ -8,7 +8,7 @@ COPY src ./src
 RUN mvn -B clean package -DskipTests
 
 # ---------- Runtime ----------
-FROM eclipse-temurin:25-jre
+FROM docker.io/library/eclipse-temurin:25-jre
 WORKDIR /app
 RUN java -version 2>&1 | grep -F '25.0.5.1+2'
 

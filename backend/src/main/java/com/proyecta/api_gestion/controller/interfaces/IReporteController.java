@@ -37,13 +37,17 @@ public interface IReporteController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Listado de proyectos obtenido")
     @StandardApiResponses
     @GetMapping("/todos-los-proyectos")
-    ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getTodosLosProyectos();
+    ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getTodosLosProyectos(
+            @Parameter(description = "Filtro de pertenencia al PETI: peti, no_peti o sin_definir",
+                    example = "peti") @RequestParam(required = false) String peti);
 
     @Operation(summary = "Obtener proyectos con retrasos", description = "Lista de proyectos que tienen entregables atrasados.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Listado de proyectos con retrasos obtenido")
     @StandardApiResponses
     @GetMapping("/proyectos-con-retrasos")
-    ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getProyectosConRetrasos();
+    ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getProyectosConRetrasos(
+            @Parameter(description = "Filtro de pertenencia al PETI: peti, no_peti o sin_definir",
+                    example = "peti") @RequestParam(required = false) String peti);
 
     @Operation(summary = "Obtener proyectos para KPI de plan de comunicaciones")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Listado de proyectos para el KPI de plan de comunicaciones obtenido")
@@ -72,12 +76,16 @@ public interface IReporteController {
     @Operation(summary = "Descargar reporte PDF de portafolio", description = "Genera y descarga un PDF con el estado de todo el portafolio.")
     @GetMapping("/portafolio/descargar")
     ResponseEntity<byte[]> descargarReportePortafolioPdf(
-            @RequestParam(required = false, defaultValue = "resumido") String detailMode);
+            @RequestParam(required = false, defaultValue = "resumido") String detailMode,
+            @Parameter(description = "Filtro de pertenencia al PETI: peti, no_peti o sin_definir",
+                    example = "peti") @RequestParam(required = false) String peti);
 
     @Operation(summary = "Descargar reporte PDF de proyectos con retrasos", description = "Genera y descarga un PDF con los proyectos que presentan retrasos.")
     @GetMapping("/proyectos-con-retrasos/descargar")
     ResponseEntity<byte[]> descargarReporteProyectosConRetrasosPdf(
-            @RequestParam(required = false, defaultValue = "resumido") String detailMode);
+            @RequestParam(required = false, defaultValue = "resumido") String detailMode,
+            @Parameter(description = "Filtro de pertenencia al PETI: peti, no_peti o sin_definir",
+                    example = "peti") @RequestParam(required = false) String peti);
 
     @Operation(summary = "Descargar reporte PDF de plan de comunicaciones", description = "Genera y descarga un PDF consolidado de proyectos No PETI con plan de comunicaciones.")
     @GetMapping("/plan-comunicaciones/descargar")

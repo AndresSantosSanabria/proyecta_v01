@@ -449,13 +449,13 @@ public class ProyectoSecurity {
     /**
      * Autoriza a verificar o devolver un informe de avance (CWE-639 / CWE-862).
      * Solo Administrador o roles Gestor (transversal o asignado al proyecto) con
-     * permiso EVIDENCIA:APROBAR. El Director de Proyecto NO puede validar su
+     * permiso AVANCE:APROBAR. El Director de Proyecto NO puede validar su
      * propio informe: evita auto-aprobacion.
      */
     public boolean canReviewAdvanceReport(String proyectoId, Authentication authentication) {
         return reviewGate(proyectoId, authentication, EVIDENCE_REVIEW_ROLE_CODES,
                 "Solo un Gestor de Proyectos puede verificar o devolver informes de avance.",
-                "EVIDENCIA:APROBAR", MSG_NO_ASIGNADO);
+                "AVANCE:APROBAR", MSG_NO_ASIGNADO);
     }
 
     /**

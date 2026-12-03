@@ -21,8 +21,8 @@ const ProjectInfoCard = ({ displayResumen, expanded, onToggleExpanded }) => {
 
   const detailItems = [
     { label: 'Programado', value: displayResumen.programado },
-    { label: 'Programados a fecha límite', value: displayResumen.programadosAlCorte },
-    { label: 'Entregados a fecha límite', value: displayResumen.entregadosAlCorte },
+    { label: 'Programados a fecha de corte', value: displayResumen.programadosAlCorte },
+    { label: 'Entregados a fecha de corte', value: displayResumen.entregadosAlCorte },
     { label: 'Eficiencia', value: formatPercent(displayResumen.eficiencia) },
   ];
 

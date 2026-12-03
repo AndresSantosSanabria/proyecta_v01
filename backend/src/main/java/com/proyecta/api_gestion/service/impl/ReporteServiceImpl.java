@@ -22,6 +22,7 @@ import com.proyecta.api_gestion.application.port.out.persistence.security.Seguri
 import com.proyecta.api_gestion.service.report.ExcelSheetSupport;
 import com.proyecta.api_gestion.service.interfaces.ReporteService;
 import com.proyecta.api_gestion.service.PublicEvidenceAccessService;
+import com.proyecta.api_gestion.service.config.PetiCatalogService;
 import com.proyecta.api_gestion.service.report.EstadoTodosProyectosPdfGenerator;
 import com.proyecta.api_gestion.service.report.FuragPdfGenerator;
 import com.proyecta.api_gestion.service.report.ProyectosConRetrasosPdfGenerator;
@@ -77,6 +78,7 @@ public class ReporteServiceImpl implements ReporteService {
     private final PublicEvidenceAccessService publicEvidenceAccessService;
     private final PublicUrlProperties publicUrlProperties;
     private final FuragRespuestaRepositoryPort furagRespuestaRepositoryPort;
+    private final PetiCatalogService petiCatalogService;
 
     /** Proxy transaccional de esta misma bean; null en tests unitarios sin contexto Spring. */
     private final ReporteServiceImpl self;
@@ -100,6 +102,7 @@ public class ReporteServiceImpl implements ReporteService {
                               PublicEvidenceAccessService publicEvidenceAccessService,
                               PublicUrlProperties publicUrlProperties,
                               FuragRespuestaRepositoryPort furagRespuestaRepositoryPort,
+                              PetiCatalogService petiCatalogService,
                               @Lazy ReporteServiceImpl self) {
         this.proyectoRepositoryPort = proyectoRepositoryPort;
         this.entregableRepositoryPort = entregableRepositoryPort;
@@ -112,6 +115,7 @@ public class ReporteServiceImpl implements ReporteService {
         this.publicEvidenceAccessService = publicEvidenceAccessService;
         this.publicUrlProperties = publicUrlProperties;
         this.furagRespuestaRepositoryPort = furagRespuestaRepositoryPort;
+        this.petiCatalogService = petiCatalogService;
         this.self = self;
     }
 
@@ -152,14 +156,55 @@ public class ReporteServiceImpl implements ReporteService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProyectoReporteResumenDTO> obtenerTodosLosProyectos() {
-        return proyectoRepositoryPort.getProyectosResumen(LocalDate.now(ZoneId.systemDefault()));
+    public List<ProyectoReporteResumenDTO> obtenerTodosLosProyectos(String peti) {
+        return filtrarPorPeti(proyectoRepositoryPort.getProyectosResumen(LocalDate.now(ZoneId.systemDefault())), peti);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProyectoReporteResumenDTO> obtenerProyectosConRetrasos() {
-        return proyectoRepositoryPort.getProyectosConAtrasosResumen(LocalDate.now(ZoneId.systemDefault()));
+    public List<ProyectoReporteResumenDTO> obtenerProyectosConRetrasos(String peti) {
+        return filtrarPorPeti(proyectoRepositoryPort.getProyectosConAtrasosResumen(LocalDate.now(ZoneId.systemDefault())), peti);
+    }
+
+    /**
+     * Filtro de pertenencia al PETI del modulo de reportes: "peti", "no_peti" o
+     * "sin_definir". Sin valor no se aplica ningun filtro.
+     */
+    private List<ProyectoReporteResumenDTO> filtrarPorPeti(List<ProyectoReporteResumenDTO> proyectos, String peti) {
+        String criterio = normalizeText(peti);
+        if (criterio.isBlank()) {
+            return proyectos;
+        }
+        return proyectos.stream()
+                .filter(proyecto -> {
+                    boolean definido = !Boolean.FALSE.equals(proyecto.petiDefinido());
+                    switch (criterio) {
+                        case "peti":
+                            return definido && Boolean.TRUE.equals(proyecto.peti());
+                        case "no_peti":
+                            return definido && !Boolean.TRUE.equals(proyecto.peti());
+                        case "sin_definir":
+                            return !definido;
+                        default:
+                            return true;
+                    }
+                })
+                .toList();
+    }
+
+    /** Etiqueta del filtro aplicado, tal como se muestra en el encabezado del PDF. */
+    private String etiquetaFiltroPeti(String peti) {
+        String criterio = normalizeText(peti);
+        switch (criterio) {
+            case "peti":
+                return "Proyectos PETI";
+            case "no_peti":
+                return "Proyectos No PETI";
+            case "sin_definir":
+                return "Proyectos sin definicion PETI";
+            default:
+                return "Todos los proyectos";
+        }
     }
 
     @Override
@@ -243,21 +288,28 @@ public class ReporteServiceImpl implements ReporteService {
                 objetivos,
                 pendientesVencidos,
                 conformes,
-                detailMode
+                detailMode,
+                String.valueOf(LocalDate.now(ZoneId.systemDefault()).getYear())
         );
     }
 
     @Override
     @Transactional(readOnly = true)
-    public byte[] generarReportePortafolioPdf(String detailMode) {
-        List<ProyectoReporteResumenDTO> proyectos = selfProxy().obtenerTodosLosProyectos();
-        return new EstadoTodosProyectosPdfGenerator().build(proyectos, LocalDate.now(ZoneId.systemDefault()), detailMode);
+    public byte[] generarReportePortafolioPdf(String detailMode, String peti) {
+        List<ProyectoReporteResumenDTO> proyectos = selfProxy().obtenerTodosLosProyectos(peti);
+        return new EstadoTodosProyectosPdfGenerator().build(
+                proyectos,
+                LocalDate.now(ZoneId.systemDefault()),
+                detailMode,
+                String.valueOf(LocalDate.now(ZoneId.systemDefault()).getYear()),
+                etiquetaFiltroPeti(peti)
+        );
     }
 
     @Override
     @Transactional(readOnly = true)
-    public byte[] generarReporteProyectosConRetrasosPdf(String detailMode) {
-        List<ProyectoReporteResumenDTO> proyectos = selfProxy().obtenerProyectosConRetrasos();
+    public byte[] generarReporteProyectosConRetrasosPdf(String detailMode, String peti) {
+        List<ProyectoReporteResumenDTO> proyectos = selfProxy().obtenerProyectosConRetrasos(peti);
         List<EntregablePendienteDTO> entregables = proyectos.isEmpty()
                 ? List.of()
                 : entregableRepositoryPort.findPendientesVencidosByProyecto(proyectos.get(0).id(), LocalDate.now(ZoneId.systemDefault())).stream()

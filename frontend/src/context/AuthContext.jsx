@@ -267,7 +267,7 @@ const recoverBackendIdentityError = async (profileError, ops) => {
   console.warn('No fue posible obtener el perfil validado por backend:', profileError);
 
   if (ops.isMounted() && isForbidden) {
-    ops.setError(new Error('El usuario autenticado no existe o está inactivo en el backend.'));
+    ops.setError(new Error('El usuario autenticado no existe o está inactivo en el sistema.'));
     startLogoutRedirect().catch(reportLogoutAfterValidation);
   }
 

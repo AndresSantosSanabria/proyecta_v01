@@ -31,6 +31,7 @@ import com.proyecta.api_gestion.service.notification.NotificationEventPublisherP
 import com.proyecta.api_gestion.service.notification.NotificationEventType;
 import com.proyecta.api_gestion.service.notification.ProjectNotificationRecipients;
 import com.proyecta.api_gestion.service.support.PdfFileSupport;
+import com.proyecta.api_gestion.service.support.RiesgoCodigoSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.core.io.ByteArrayResource;
@@ -175,7 +176,7 @@ public class RiesgoServiceImpl implements IRiesgoService {
         log.info("[createRisk] createdBy seteado: '{}' para riesgo en proyecto {}", resolvedUser, projectId);
 
         Riesgo savedRisk = riesgoRepositoryPort.save(riesgo);
-        savedRisk.setCodigo("R" + String.format("%02d", savedRisk.getId()));
+        savedRisk.setCodigo(RiesgoCodigoSupport.codigoPorProyecto(riesgoRepositoryPort.findByProyectoId(proyecto.getId())));
         riesgoRepositoryPort.save(savedRisk);
         var riskRecipients = ProjectNotificationRecipients.resolve(proyecto);
         if (!riskRecipients.isEmpty()) {

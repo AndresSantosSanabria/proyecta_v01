@@ -193,16 +193,16 @@ const buildHierarchyValidation = (fases = [], pendingFiles = {}) => {
             errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaInicio`] = 'La fecha de inicio del nuevo entregable es obligatoria.';
           }
           if (!entregable.fechaLimite) {
-            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha limite del nuevo entregable es obligatoria.';
+            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha de corte del nuevo entregable es obligatoria.';
           }
           const esRetroactivo = isRetroactiveDate(entregable.fechaLimite);
           if (entregable.fechaInicio && entregable.fechaLimite && new Date(entregable.fechaLimite) < new Date(entregable.fechaInicio)) {
-            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha limite debe ser mayor o igual a la fecha de inicio.';
+            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha de corte debe ser mayor o igual a la fecha de inicio.';
           }
           if (esRetroactivo) {
             const hasFile = Boolean(pendingFiles[`${fIndex}-${hIndex}-${eIndex}`]);
             if (!hasFile) {
-              errors[`ent_${fIndex}_${hIndex}_${eIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha limite del entregable es anterior a la fecha actual.';
+              errors[`ent_${fIndex}_${hIndex}_${eIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha de corte del entregable es anterior a la fecha actual.';
             }
           }
         }
@@ -380,7 +380,7 @@ const TreeTableRow = ({
         <td>{(eficaciaFase * 100).toFixed(1)}%</td>
         <td>--</td>
         <td>--</td>
-        <td>--</td>
+        <td className="col-acciones" />
       </tr>
 
       {isExpanded(`fase-${fase.id}`) && sortHitosBySequence(fase.hitos || []).map((hito) => {
@@ -418,7 +418,7 @@ const TreeTableRow = ({
               <td>{(eficaciaHito * 100).toFixed(1)}%</td>
               <td>--</td>
               <td>--</td>
-              <td>--</td>
+              <td className="col-acciones" />
             </tr>
 
             {isExpanded(`hito-${hito.id}`) && (hito.entregables || []).map((ent) => {
@@ -456,6 +456,10 @@ const TreeTableRow = ({
                         </span>
                         <span>{ent.nombre}</span>
                       </div>
+                      <div className="node-dates">
+                        {ent.fechaInicio && <span>Inicio: {formatDate(ent.fechaInicio)}</span>}
+                        <span>Vence: {formatDate(ent.fechaLimite) || '--'}</span>
+                      </div>
                       {ent.descripcion && <div className="node-description">{ent.descripcion}</div>}
                       {tieneDocumento && (
                         <button
@@ -473,15 +477,18 @@ const TreeTableRow = ({
                     </div>
                   </td>
                   <td>{toNumber(ent.ponderacion).toFixed(0)}%</td>
-                  <td>
-                    <div className="date-stack">
-                      {ent.fechaInicio && <span>Inicio: {formatDate(ent.fechaInicio)}</span>}
-                      <span>Vence: {formatDate(ent.fechaLimite) || '--'}</span>
-                    </div>
-                  </td>
                   <td><NodeMetric value={programadoEnt} /></td>
                   <td><NodeMetric value={ejecutadoEnt} /></td>
-                  <td><NodeMetric value={diferenciaEnt} /></td>
+                  <td>
+                    <div className="metric-stack">
+                      <NodeMetric value={diferenciaEnt} />
+                      {diasAtraso != null && (
+                        <span className={`delay-chip ${semaforo}`}>
+                          {diasAtrasoSigno}{diasAtraso}d
+                        </span>
+                      )}
+                    </div>
+                  </td>
                   <td>
                     <span className={`status-badge ${statusClass}`}>
                       {statusLabel}
@@ -493,10 +500,12 @@ const TreeTableRow = ({
                       </div>
                     )}
                   </td>
+                  <td>--</td>
+                  <td>--</td>
                   <td>{fechaEntrega || '--'}</td>
-                  <td>{diasAtraso == null ? '--' : `${diasAtrasoSigno}${diasAtraso}d`}</td>
                   <td>{eficaciaEnt.toFixed(1)}%</td>
                   <td>{eficienciaEnt.toFixed(1)}%</td>
+                  <td>--</td>
                   <td className="action-col">
                     <div className="action-icon-group">
                       {!tieneDocumento && canUploadEvidence && (
@@ -505,7 +514,7 @@ const TreeTableRow = ({
                           className="btn-action-icon"
                           title="Subir evidencia"
                           aria-label="Subir evidencia"
-                          onClick={() => onOpenEvidence(entregableId)}
+                          onClick={() => onOpenEvidence(entregableId, 'cargar', ent.nombre)}
                         >
                           <Upload size={15} />
                         </button>
@@ -517,7 +526,7 @@ const TreeTableRow = ({
                           className="btn-action-text warning"
                           title="Cargar evidencia subsanada"
                           aria-label="Cargar evidencia subsanada"
-                          onClick={() => onOpenEvidence(entregableId, 'subsanar')}
+                          onClick={() => onOpenEvidence(entregableId, 'subsanar', ent.nombre)}
                         >
                           <CheckCircle2 size={14} />
                           Subsanar
@@ -530,7 +539,7 @@ const TreeTableRow = ({
                           className="btn-action-icon"
                           title="Reemplazar evidencia"
                           aria-label="Reemplazar evidencia"
-                          onClick={() => onOpenEvidence(entregableId)}
+                          onClick={() => onOpenEvidence(entregableId, 'cargar', ent.nombre)}
                         >
                           <RefreshCcw size={15} />
                         </button>
@@ -579,8 +588,8 @@ const TreeTableRow = ({
                         <button
                           type="button"
                           className="btn-action-icon"
-                          title="Modificar fecha limite"
-                          aria-label="Modificar fecha limite"
+                          title="Modificar fecha de corte"
+                          aria-label="Modificar fecha de corte"
                           onClick={() => onCambiarFecha(ent)}
                         >
                           <Calendar size={15} />
@@ -692,7 +701,32 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
     };
   }, [previewEvidence.objectUrl]);
 
-  const handleOpenEvidence = (entregableId, mode = 'cargar') => setShowEvidenceModal({ entregableId, mode });
+  // Numeracion de entregables por proyecto: el id de la base de datos es global
+  // (el primer entregable de este proyecto puede ser el #31 del sistema), aqui se
+  // recorre el arbol propio del proyecto para numerar 1, 2, 3... en el orden en
+  // que se muestran las filas.
+  const entregableOrdenPorId = React.useMemo(() => {
+    const orden = new Map();
+    let contador = 0;
+    (progressData?.fases || []).forEach((fase) => {
+      sortHitosBySequence(fase.hitos || []).forEach((hito) => {
+        (hito.entregables || []).forEach((ent) => {
+          contador += 1;
+          const id = getEntregableId(ent);
+          if (id != null && !orden.has(id)) orden.set(id, contador);
+        });
+      });
+    });
+    return orden;
+  }, [progressData]);
+
+  const handleOpenEvidence = (entregableId, mode = 'cargar', entregableNombre = '') =>
+    setShowEvidenceModal({
+      entregableId,
+      mode,
+      entregableNombre,
+      entregableOrden: entregableOrdenPorId.get(entregableId) ?? null,
+    });
   const handleCloseEvidence = () => setShowEvidenceModal(null);
   const handleEvidenceSuccess = () => {
     setShowEvidenceModal(null);
@@ -946,6 +980,9 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
 
   const handlePreviewVersion = async (version) => {
     if (!version?.descargaUrl) return;
+
+    // El historico se cierra al abrir el PDF: la vista previa debe quedar a la vista.
+    handleCloseHistory();
 
     setPreviewEvidence((current) => {
       if (current.objectUrl) {
@@ -1346,11 +1383,12 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
               <th className="col-avance">Diferencia <Lock size={12} /></th>
               <th className="col-estado">Estado <Lock size={12} /></th>
               <th className="col-avance">Total entregables <Lock size={12} /></th>
-              <th className="col-fecha">Programados a fecha límite <Lock size={12} /></th>
-              <th className="col-fecha">Entregados a fecha límite <Lock size={12} /></th>
+              <th className="col-fecha">Programados a fecha de corte <Lock size={12} /></th>
+              <th className="col-fecha">Entregados a fecha de corte <Lock size={12} /></th>
               <th className="col-avance">Eficacia <Lock size={12} /></th>
               <th className="col-avance">Eficiencia <Lock size={12} /></th>
               <th className="col-fecha">Dependencia <Lock size={12} /></th>
+              <th className="col-acciones">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -1380,6 +1418,7 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
               <td>{eficacia.toFixed(1)}%</td>
               <td>{eficiencia.toFixed(1)}%</td>
               <td>{dependencia}</td>
+              <td className="col-acciones" />
             </tr>
 
             {(progressData.fases || []).map((fase) => (
@@ -1407,6 +1446,8 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
         <EvidenceUpload
           proyectoId={proyectoId}
           entregableId={showEvidenceModal.entregableId}
+          entregableNombre={showEvidenceModal.entregableNombre}
+          entregableOrden={showEvidenceModal.entregableOrden}
           mode={showEvidenceModal.mode}
           onClose={handleCloseEvidence}
           onSuccess={handleEvidenceSuccess}

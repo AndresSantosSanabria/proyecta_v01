@@ -54,12 +54,16 @@ const advanceReportService = {
   },
 
   verifyReport: async (projectId) => {
-    const { data } = await apiClient.put(`/advance-report/verify/${normalizeProjectId(projectId)}`);
+    const { data } = await apiClient.put(`/advance-report/verify/${normalizeProjectId(projectId)}`, null, {
+      suppressAuthToast: true,
+    });
     return data?.data ?? data;
   },
 
   returnReport: async (projectId, observaciones) => {
-    const { data } = await apiClient.put(`/advance-report/return/${normalizeProjectId(projectId)}`, { observaciones });
+    const { data } = await apiClient.put(`/advance-report/return/${normalizeProjectId(projectId)}`, { observaciones }, {
+      suppressAuthToast: true,
+    });
     return data?.data ?? data;
   },
 };

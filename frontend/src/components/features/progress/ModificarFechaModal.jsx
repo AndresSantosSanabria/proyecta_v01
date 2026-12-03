@@ -86,7 +86,7 @@ export default function ModificarFechaModal({ entregable, proyectoId, onClose, o
     <div className="modal-backdrop" ref={overlayRef}>
       <div className="mfm-modal">
         <div className="mfm-header">
-          <h3><Calendar size={16} /> Modificar Fecha Límite</h3>
+          <h3><Calendar size={16} /> Modificar Fecha de Corte</h3>
           <button className="mfm-close" onClick={onClose}><X size={18} /></button>
         </div>
 
@@ -97,7 +97,7 @@ export default function ModificarFechaModal({ entregable, proyectoId, onClose, o
           </div>
 
           <div className="mfm-field">
-            <label htmlFor="mfm-fecha">Nueva fecha límite</label>
+            <label htmlFor="mfm-fecha">Nueva fecha de corte</label>
             <input
               type="date"
               id="mfm-fecha"

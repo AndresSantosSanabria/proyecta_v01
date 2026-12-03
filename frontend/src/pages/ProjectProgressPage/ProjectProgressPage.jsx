@@ -434,9 +434,9 @@ const ProjectProgressPage = () => {
           >
             <div className="project-summary-modal-header">
               <div>
-<span className="excel-kicker">Indicadores a fecha límite</span>
+<span className="excel-kicker">Indicadores a fecha de corte</span>
                 <h3 id="project-summary-modal-title">{progressData.codigo} · {progressData.nombre}</h3>
-                <p>Detalle completo a fecha límite con los indicadores calculados por el sistema.</p>
+                <p>Detalle completo a fecha de corte con los indicadores calculados por el sistema.</p>
               </div>
               <button
                 type="button"
@@ -474,11 +474,11 @@ const ProjectProgressPage = () => {
                 <strong>{resumenExcel.totalEntregables}</strong>
               </section>
               <section className="project-summary-modal-block">
-                <span>Programados a fecha límite</span>
+                <span>Programados a fecha de corte</span>
                 <strong>{resumenExcel.programadosAlCorte}</strong>
               </section>
               <section className="project-summary-modal-block">
-                <span>Entregados a fecha límite</span>
+                <span>Entregados a fecha de corte</span>
                 <strong>{resumenExcel.entregadosAlCorte}</strong>
               </section>
               <section className="project-summary-modal-block">

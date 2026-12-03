@@ -96,7 +96,7 @@ const AdvanceReportLoginModal = ({ isOpen, onClose }) => {
                     <span>
                       {isOverdue
                         ? `Vencido desde ${dueDate}`
-                        : `Fecha límite: ${dueDate}`}
+                        : `Fecha de corte: ${dueDate}`}
                     </span>
                   </div>
                 )}

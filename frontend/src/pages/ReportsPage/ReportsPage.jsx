@@ -38,9 +38,10 @@ const REPORT_BEHAVIORS = {
     previewIcon: FileBarChart2,
     kind: 'portfolio',
     filename: () => 'reporte-estado-todos-los-proyectos.pdf',
-    download: (detailMode) => reportService.downloadPortafolioPdf(detailMode),
-    downloadExcel: () => reportService.downloadPortafolioExcel(),
-    fetchData: () => reportService.getAllProjectsSummary(),
+    supportsPetiFilter: true,
+    download: (detailMode, peti) => reportService.downloadPortafolioPdf(detailMode, peti),
+    downloadExcel: (peti) => reportService.downloadPortafolioExcel({ peti }),
+    fetchData: (peti) => reportService.getAllProjectsSummary(peti),
   },
   RETRASOS_ENTREGA: {
     title: 'Reporte 3 - Proyectos con Retrasos en la Fecha de Entrega',
@@ -49,8 +50,9 @@ const REPORT_BEHAVIORS = {
     previewIcon: TimerReset,
     kind: 'delays',
     filename: () => 'reporte-proyectos-con-retrasos-en-la-fecha-de-entrega.pdf',
-    download: (detailMode) => reportService.downloadDelayedProjectsPdf(detailMode),
-    fetchData: () => reportService.getDelayedProjects(),
+    supportsPetiFilter: true,
+    download: (detailMode, peti) => reportService.downloadDelayedProjectsPdf(detailMode, peti),
+    fetchData: (peti) => reportService.getDelayedProjects(peti),
   },
   PLAN_COMUNICACIONES: {
     title: 'Reporte 4 - Plan de Comunicaciones',
@@ -135,6 +137,13 @@ const FALLBACK_REPORTS = [
   },
 ];
 
+const PETI_FILTER_OPTIONS = [
+  { value: '', label: 'Todos' },
+  { value: 'peti', label: 'PETI' },
+  { value: 'no_peti', label: 'No PETI' },
+  { value: 'sin_definir', label: 'Sin definir' },
+];
+
 const unwrap = (payload) => payload?.data?.data ?? payload?.data ?? payload ?? null;
 
 const toPercent = (value) => {
@@ -171,6 +180,7 @@ const ReportsPage = () => {
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [projectQuery, setProjectQuery] = useState('');
   const [detailMode, setDetailMode] = useState('resumido');
+  const [petiFilter, setPetiFilter] = useState('');
   const [reportData, setReportData] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportError, setReportError] = useState('');
@@ -311,7 +321,7 @@ const ReportsPage = () => {
       try {
         const data = selectedBehavior.requiresProject
           ? await selectedBehavior.fetchData(effectiveProjectId)
-          : await selectedBehavior.fetchData();
+          : await selectedBehavior.fetchData(petiFilter);
         if (mounted) {
           setReportData(unwrap(data));
         }
@@ -331,7 +341,7 @@ const ReportsPage = () => {
     return () => {
       mounted = false;
     };
-  }, [selectedReportId, effectiveProjectId, selectedBehavior]);
+  }, [selectedReportId, effectiveProjectId, selectedBehavior, petiFilter]);
 
   useEffect(() => {
     if (!previewModal.open) {
@@ -377,8 +387,8 @@ const ReportsPage = () => {
     return () =>
       selectedBehavior.requiresProject
         ? selectedBehavior.download(effectiveProjectId, detailMode)
-        : selectedBehavior.download(detailMode);
-  }, [detailMode, effectiveProjectId, selectedBehavior]);
+        : selectedBehavior.download(detailMode, petiFilter);
+  }, [detailMode, effectiveProjectId, selectedBehavior, petiFilter]);
 
   const reportContext = useMemo(() => {
     if (!selectedReport || !selectedBehavior) {
@@ -397,17 +407,21 @@ const ReportsPage = () => {
       risks: 'Proyectos con cierre',
     };
 
+    const petiLabel = PETI_FILTER_OPTIONS.find((option) => option.value === petiFilter)?.label;
+
     return {
       scopeLabel: isProjectReport ? 'Requiere proyecto' : 'Portafolio',
       statusLabel,
-      filterLabel: filterLabelByKind[selectedBehavior.kind] || 'Filtro institucional',
+      filterLabel: selectedBehavior.supportsPetiFilter && petiFilter
+        ? `${filterLabelByKind[selectedBehavior.kind] || 'Filtro institucional'} · ${petiLabel}`
+        : filterLabelByKind[selectedBehavior.kind] || 'Filtro institucional',
       detailModeLabel: detailMode === 'detallado' ? 'Vista detallada' : 'Vista resumida',
       projectLabel: isProjectReport ? formatProjectLabel(selectedProject) : 'No aplica',
       detailLabel: isProjectReport
         ? selectedProject?.dependencia || 'Sin dependencia'
         : resolveKindDetail(selectedBehavior.kind),
     };
-  }, [detailMode, loadingReport, reportData, reportError, selectedBehavior, selectedProject, selectedReport]);
+  }, [detailMode, loadingReport, reportData, reportError, selectedBehavior, selectedProject, selectedReport, petiFilter]);
 
   const reportCards = useMemo(() => {
     if (!selectedBehavior || !reportData) {
@@ -595,7 +609,7 @@ const ReportsPage = () => {
 
     setDownloadBusy(true);
     try {
-      const blob = await selectedBehavior.downloadExcel();
+      const blob = await selectedBehavior.downloadExcel(petiFilter);
       triggerBlobDownload(blob, 'analitica-portafolio.xlsx');
     } catch (error) {
       setReportError(error?.response?.data?.detail || 'No fue posible descargar la exportación Excel.');
@@ -630,6 +644,7 @@ const ReportsPage = () => {
               setReportQuery('');
               setProjectQuery('');
               setSelectedProjectId('');
+              setPetiFilter('');
             }}
           >
             Limpiar
@@ -726,6 +741,36 @@ const ReportsPage = () => {
                 </div>
               )}
             </div>
+
+            {selectedBehavior?.supportsPetiFilter && (
+              <div className="reports-page__field reports-page__field--full">
+                <label id="reports-peti-filter-label">Pertenencia al PETI</label>
+                <div className="reports-page__segmented-control" role="group" aria-labelledby="reports-peti-filter-label">
+                  {PETI_FILTER_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={`reports-page__segmented-button ${petiFilter === option.value ? 'is-active' : ''}`}
+                      onClick={() => setPetiFilter(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="reports-page__field-meta">
+                  <span>Filtro aplicado:</span>
+                  <strong>
+                    {PETI_FILTER_OPTIONS.find((option) => option.value === petiFilter)?.label || 'Todos los proyectos'}
+                  </strong>
+                </div>
+
+                <div className="reports-page__detail-note">
+                  <strong>Alcance del filtro PETI</strong>
+                  <span>El filtro se aplica a los datos mostrados y al PDF descargado.</span>
+                </div>
+              </div>
+            )}
 
             <div className="reports-page__field">
               <label>Nivel de Detalle Administrativo</label>
@@ -853,6 +898,7 @@ const ReportsPage = () => {
 
           <div className="reports-page__summary-footnote">
             <span>{reportContext?.statusLabel || 'Sin incidencia'}</span>
+            <span>{reportContext?.filterLabel || 'Filtro institucional'}</span>
             <span>{reportContext?.detailLabel || 'Salida lista para validación'}</span>
           </div>
         </aside>

@@ -339,6 +339,10 @@
   gap: 12px;
 }
 
+.reports-page__field--full {
+  grid-column: 1 / -1;
+}
+
 .reports-page__field label {
   font-size: 0.8rem;
   font-weight: 800;

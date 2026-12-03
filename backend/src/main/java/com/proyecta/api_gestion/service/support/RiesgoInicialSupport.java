@@ -32,6 +32,7 @@ public class RiesgoInicialSupport {
         if (riesgos == null || riesgos.isEmpty()) {
             return;
         }
+        int consecutivo = 1;
         for (RiesgoCompletitudDTO dto : riesgos) {
             Riesgo riesgo = new Riesgo();
             riesgo.setProyecto(proyecto);
@@ -46,8 +47,9 @@ public class RiesgoInicialSupport {
             riesgo.setEstado(EstadoRiesgo.PENDIENTE);
 
             Riesgo saved = riesgoRepositoryPort.save(riesgo);
-            saved.setCodigo("R" + String.format("%02d", saved.getId()));
+            saved.setCodigo(RiesgoCodigoSupport.codigoConsecutivo(consecutivo));
             riesgoRepositoryPort.save(saved);
+            consecutivo++;
         }
     }
 

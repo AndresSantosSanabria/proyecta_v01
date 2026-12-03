@@ -83,6 +83,7 @@ class ReporteActualProyectoExcelTest {
                 evidencia,
                 urlProperties,
                 mock(com.proyecta.api_gestion.application.port.out.persistence.FuragRespuestaRepositoryPort.class),
+                mock(com.proyecta.api_gestion.service.config.PetiCatalogService.class),
                 null
         );
     }

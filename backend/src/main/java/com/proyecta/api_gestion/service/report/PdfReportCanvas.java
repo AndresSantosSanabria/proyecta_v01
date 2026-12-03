@@ -117,8 +117,8 @@ abstract class PdfReportCanvas {
     }
 
     protected void drawEmptyState(String message) throws IOException {
-        drawText(message, fonts.regular(), 10.4f, LEFT, cursorY - 6f, COLOR_MUTED);
-        cursorY -= 30f;
+        drawText(message, fonts.regular(), 10.4f, LEFT, cursorY - 20f, COLOR_MUTED);
+        cursorY -= 44f;
     }
 
     protected float drawTableHeader(float topY, String[] headers, float[] widths, float[] sizes, float minHeight) throws IOException {

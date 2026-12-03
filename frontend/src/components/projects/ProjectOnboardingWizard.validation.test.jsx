@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ProjectOnboardingWizard from './ProjectOnboardingWizard';
 import projectService from '../../services/projectService';
+import documentService from '../../services/documentService';
 import { emitToast } from '../../utils/feedback';
 
 vi.mock('../../services/configCatalogService', () => ({
@@ -18,6 +19,13 @@ vi.mock('../../services/projectService', () => ({
     completePhase: vi.fn(() => Promise.resolve({})),
     update: vi.fn(() => Promise.resolve({})),
     getPatrocinadores: vi.fn(() => Promise.resolve([])),
+  },
+}));
+
+vi.mock('../../services/documentService', () => ({
+  default: {
+    listarDocumentos: vi.fn(() => Promise.resolve({ data: { documentos: [] } })),
+    cargarDocumento: vi.fn(() => Promise.resolve({})),
   },
 }));
 
@@ -68,7 +76,17 @@ vi.mock('../features/wizard/steps/Paso5Furag', () => ({
   ),
 }));
 vi.mock('../features/wizard/steps/Paso6MatrizRiesgos', () => ({ default: () => null }));
-vi.mock('../features/wizard/steps/Paso6GestionDocumental', () => ({ default: () => null }));
+vi.mock('../features/wizard/steps/Paso6GestionDocumental', () => ({
+  default: ({ data, onChange }) => (
+    <div>
+      <button type="button" onClick={() => onChange({ actaConstitucionPdf: new File(['acta'], 'acta.pdf', { type: 'application/pdf' }) })}>
+        Seleccionar acta de prueba
+      </button>
+      <span>{data.actaConstitucionPdf?.name || 'Acta pendiente'}</span>
+      <span>{data.cronogramaPdf?.name || 'Cronograma pendiente'}</span>
+    </div>
+  ),
+}));
 
 vi.mock('../common/SpellCheckerInput', () => ({
   default: ({ value, onChange, className, placeholder }) => (
@@ -114,6 +132,8 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    documentService.listarDocumentos.mockResolvedValue({ data: { documentos: [] } });
+    documentService.cargarDocumento.mockResolvedValue({});
   });
 
   it('anuncia el campo faltante exacto (no el agregado enganoso) y marca el input', async () => {
@@ -381,5 +401,75 @@ describe('ProjectOnboardingWizard - persistencia FURAG', () => {
     await waitFor(() => expect(projectService.saveCompletionDraft).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Cerrar y guardar' })).toBeNull());
     expect(JSON.parse(localStorage.getItem(`wizard_onboarding_${PROJECT.id}`)).form.furag).toEqual({ P1: 'SI' });
+  });
+});
+
+describe('ProjectOnboardingWizard - documentos y payload de entregables', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    projectService.getCompletionDraft.mockResolvedValue(null);
+    documentService.listarDocumentos.mockResolvedValue({ data: { documentos: [
+      { tipoDocumento: 'ACTA_CONSTITUCION', nombreOriginal: 'acta-guardada.pdf', tamanoBytes: 100 },
+      { tipoDocumento: 'CRONOGRAMA', nombreOriginal: 'cronograma-guardado.pdf', tamanoBytes: 200 },
+    ] } });
+  });
+
+  it('recupera del servidor los documentos ya cargados al abrir el paso', async () => {
+    localStorage.setItem(`wizard_onboarding_${PROJECT.id}`, JSON.stringify({ step: 1, form: { ...baseForm(), actaConstitucionPdf: null, cronogramaPdf: null } }));
+    renderWizard();
+
+    expect(await screen.findByText('acta-guardada.pdf')).toBeInTheDocument();
+    expect(screen.getByText('cronograma-guardado.pdf')).toBeInTheDocument();
+    expect(documentService.listarDocumentos).toHaveBeenCalledWith(PROJECT.id);
+  });
+
+  it('sube el archivo al seleccionarlo y solo lo muestra tras confirmar el guardado', async () => {
+    localStorage.setItem(`wizard_onboarding_${PROJECT.id}`, JSON.stringify({ step: 1, form: { ...baseForm(), actaConstitucionPdf: null } }));
+    renderWizard();
+    await screen.findByText('acta-guardada.pdf');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Seleccionar acta de prueba' }));
+
+    await waitFor(() => expect(documentService.cargarDocumento).toHaveBeenCalledWith(
+      PROJECT.id,
+      'ACTA_CONSTITUCION',
+      expect.objectContaining({ name: 'acta.pdf' }),
+      expect.any(String)
+    ));
+    expect(await screen.findByText('acta.pdf')).toBeInTheDocument();
+  });
+
+  it('incluye la descripción escrita del entregable en el payload enviado', async () => {
+    const form = {
+      ...baseForm(),
+      dependencia: 'Secretaria de TIC',
+      objetivosEspecificos: ['Objetivo válido'],
+      patrocinador: { nombre: 'Patrocinador', cargo: 'Director', procesoSigc: '', procedimientoSigc: '' },
+      equipoTrabajo: [{ nombre: 'Persona', cargo: 'Cargo válido', rol: 'Lider', dependencia: 'TIC', telefono: '1234567', correo: 'persona@correo.com' }],
+      stakeholders: [{ rol: 'Usuario', descripcion: 'Interés válido', interes: 'Interés válido', impacto: 'Impacto válido' }],
+      fases: [{ nombre: 'F01', descripcion: 'Fase', ponderacion: '100', hitos: [{ nombre: 'H01', descripcion: 'Hito', ponderacion: '100', entregables: [{ nombre: 'E01', descripcion: 'Descripción que debe persistir', ponderacion: '100', fechaInicio: '2026-12-01', fechaLimite: '2026-12-30' }] }] }],
+      peti: true,
+      vigenciaPeti: '2026',
+      estrategiaPeti: 'TECNOLOGIAS_INFORMACION',
+      furag: { P1: 'SI' },
+      riesgosIniciales: [
+        { descripcion: 'Riesgo general válido', probabilidad: 'TRES', impacto: 'TRES', tipoRiesgo: 'GENERAL' },
+        { descripcion: 'Riesgo de seguridad válido', probabilidad: 'TRES', impacto: 'TRES', tipoRiesgo: 'SEGURIDAD' },
+      ],
+    };
+    localStorage.setItem(`wizard_onboarding_${PROJECT.id}`, JSON.stringify({ step: 7, form }));
+    const onComplete = vi.fn();
+    render(<ProjectOnboardingWizard project={PROJECT} onComplete={onComplete} />);
+
+    await screen.findByText('Paso 7 de 7');
+    clickComplete();
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    const payload = onComplete.mock.calls[0][0];
+    expect(payload.fases[0].hitos[0].entregables[0]).toEqual(expect.objectContaining({
+      nombre: 'E01',
+      descripcion: 'Descripción que debe persistir',
+    }));
   });
 });

@@ -15,13 +15,13 @@ const reportService = {
     return unwrap(response);
   },
 
-  getAllProjectsSummary: async () => {
-    const response = await apiClient.get('/reportes/todos-los-proyectos');
+  getAllProjectsSummary: async (peti) => {
+    const response = await apiClient.get('/reportes/todos-los-proyectos', { params: { peti } });
     return unwrap(response);
   },
 
-  getDelayedProjects: async () => {
-    const response = await apiClient.get('/reportes/proyectos-con-retrasos');
+  getDelayedProjects: async (peti) => {
+    const response = await apiClient.get('/reportes/proyectos-con-retrasos', { params: { peti } });
     return unwrap(response);
   },
 
@@ -48,17 +48,17 @@ const reportService = {
     return response.data;
   },
 
-  downloadPortafolioPdf: async (detailMode = 'resumido') => {
+  downloadPortafolioPdf: async (detailMode = 'resumido', peti) => {
     const response = await apiClient.get('/reportes/portafolio/descargar', {
-      params: { detailMode },
+      params: { detailMode, peti },
       responseType: 'blob',
     });
     return response.data;
   },
 
-  downloadDelayedProjectsPdf: async (detailMode = 'resumido') => {
+  downloadDelayedProjectsPdf: async (detailMode = 'resumido', peti) => {
     const response = await apiClient.get('/reportes/proyectos-con-retrasos/descargar', {
-      params: { detailMode },
+      params: { detailMode, peti },
       responseType: 'blob',
     });
     return response.data;

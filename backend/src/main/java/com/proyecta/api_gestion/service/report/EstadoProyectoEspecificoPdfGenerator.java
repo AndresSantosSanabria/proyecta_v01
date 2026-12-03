@@ -87,14 +87,15 @@ public final class EstadoProyectoEspecificoPdfGenerator {
                         List<ObjetivoEspecifico> objetivos,
                         List<Entregable> entregablesPendientes,
                         List<Entregable> entregablesConformes,
-                        String detailMode) {
+                        String detailMode,
+                        String vigenciaPlan) {
         try (PDDocument document = new PDDocument();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             FontPack fonts = FontPack.load(document);
             PdfCanvas canvas = new PdfCanvas(document, fonts);
             DetailMode mode = DetailMode.from(detailMode);
 
-            canvas.renderPageOne(proyecto, objetivos, mode.isDetailed());
+            canvas.renderPageOne(proyecto, objetivos, mode.isDetailed(), vigenciaPlan);
             if (mode.isDetailed()) {
                 canvas.renderPageTwo(fases);
                 canvas.renderPageThree(proyecto, entregablesPendientes, entregablesConformes);
@@ -119,7 +120,8 @@ public final class EstadoProyectoEspecificoPdfGenerator {
 
         void renderPageOne(Proyecto proyecto,
                            List<ObjetivoEspecifico> objetivos,
-                           boolean detailed) throws IOException {
+                           boolean detailed,
+                           String vigenciaPlan) throws IOException {
             startPage();
             drawHeaderLogo();
 
@@ -129,7 +131,7 @@ public final class EstadoProyectoEspecificoPdfGenerator {
             y -= 36f;
             drawLabelValueLine("Fecha del reporte:", formatDate(LocalDate.now(ZoneId.systemDefault())), y);
             y -= 26f;
-            drawLabelValueLine("Vigencia:", safe(vigenciaDelProyecto(proyecto)), y);
+            drawLabelValueLine("Vigencia:", safe(vigenciaPlan), y);
 
             y -= 56f;
             drawSectionTitle("1. INFORMACIÓN GENERAL DEL PROYECTO", y);
@@ -143,6 +145,9 @@ public final class EstadoProyectoEspecificoPdfGenerator {
             drawRule(y - 4f);
             y -= 34f;
 
+            if (y - 120f < FOOTER_TOP_LIMIT) {
+                y = startContinuationPage();
+            }
             drawSectionTitle("2. OBJETIVOS", y);
             y -= 28f;
             drawSubsection("2.1 Objetivo general", y);
@@ -150,6 +155,9 @@ public final class EstadoProyectoEspecificoPdfGenerator {
             y = drawParagraph(valueOrPlaceholder(proyecto.getObjetivoGeneral(), "[]"), LEFT, y, CONTENT_WIDTH, 10.7f, 13.2f);
 
             y -= 6f;
+            if (y - 60f < FOOTER_TOP_LIMIT) {
+                y = startContinuationPage();
+            }
             drawSubsection("2.2 Objetivos específicos", y);
             y -= 24f;
             List<String> objetivosTexto = objetivos == null || objetivos.isEmpty()
@@ -160,6 +168,11 @@ public final class EstadoProyectoEspecificoPdfGenerator {
                     .toList();
             for (String objetivo : objetivosTexto) {
                 y = drawBullet(objetivo, y);
+            }
+
+            // La seccion 3 (titulo, subtitulo, avance y estados) no debe invadir la zona del pie.
+            if (y - 150f < FOOTER_TOP_LIMIT) {
+                y = startContinuationPage();
             }
 
             drawRule(y - 4f);
@@ -173,9 +186,15 @@ public final class EstadoProyectoEspecificoPdfGenerator {
                     fonts.regular(), 10.7f, LEFT, y, COLOR_TEXT);
             y -= 26f;
 
+            if (y - 60f < FOOTER_TOP_LIMIT) {
+                y = startContinuationPage();
+            }
             drawStateCheckboxes(proyecto.getEstado(), y);
             if (!detailed) {
                 y -= 22f;
+                if (y - 14f < FOOTER_TOP_LIMIT) {
+                    y = startContinuationPage();
+                }
                 drawText("Versión resumida: para ver fases, hitos y entregables use el modo detallado.",
                         fonts.regular(), 9.3f, LEFT, y, COLOR_MUTED);
             }
@@ -393,10 +412,38 @@ public final class EstadoProyectoEspecificoPdfGenerator {
         }
 
         private float drawBullet(String text, float y) throws IOException {
-            List<String> lines = wrap(text, fonts.regular(), 10.6f, CONTENT_WIDTH - 26f);
+            List<String> lines = wrap(cleanBulletText(text), fonts.regular(), 10.6f, CONTENT_WIDTH - 26f);
+            float needed = (lines.size() * 13f) + 14f;
+            if (y - needed < FOOTER_TOP_LIMIT) {
+                y = startContinuationPage();
+            }
             drawText("•", fonts.bold(), 12f, LEFT + 12f, y, COLOR_TEXT);
             drawWrapped(lines, fonts.regular(), 10.6f, LEFT + 28f, y, 13f, COLOR_TEXT);
-            return y - (lines.size() * 13f) - 14f;
+            return y - needed;
+        }
+
+        /**
+         * El texto puede venir con su propio marcador de vineta (p. ej. "• Centralizar...").
+         * Se elimina para no duplicar la vineta que dibuja el reporte.
+         */
+        private String cleanBulletText(String text) {
+            if (text == null) {
+                return "";
+            }
+            return text.strip()
+                    .replaceFirst("^[\\u2022\\u00b7\\u2219\\u2023\\-\\*\\u2013\\u2014]\\s*", "")
+                    .strip();
+        }
+
+        /**
+         * Abre una pagina nueva cuando el contenido ya invade la zona del pie,
+         * evitando que el pie del formato institucional tape los titulos.
+         */
+        private float startContinuationPage() throws IOException {
+            finishPage();
+            startPage();
+            drawHeaderLogo();
+            return 680f;
         }
 
         private void drawRule(float y) throws IOException {
@@ -730,14 +777,6 @@ public final class EstadoProyectoEspecificoPdfGenerator {
                 return formatDate(fallback);
             }
             return NO_DISPONIBLE;
-        }
-
-        private String vigenciaDelProyecto(Proyecto proyecto) {
-            if (proyecto == null || proyecto.getVigenciaPeti() == null || proyecto.getVigenciaPeti().isBlank()) {
-                int year = LocalDate.now(ZoneId.systemDefault()).getYear();
-                return year + "-" + (year + 3);
-            }
-            return proyecto.getVigenciaPeti().trim();
         }
 
         private String formatPercent(BigDecimal value) {

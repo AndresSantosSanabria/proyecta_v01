@@ -123,7 +123,9 @@ public interface ProyectoRepository extends JpaRepository<Proyecto, String>, Jpa
     @Query("""
         SELECT new com.proyecta.api_gestion.application.readmodel.ProyectoReporteResumenDTO(
             p.id, p.nombre, p.avanceTotal, p.dependencia, p.estadoConfig.codigo,
-            (SELECT COUNT(e) FROM Entregable e JOIN e.hito h JOIN h.fase f WHERE f.proyecto.id = p.id AND e.estadoConfig.codigo NOT IN ('COMPLETADO', 'APROBADO') AND e.fechaLimite < :now)
+            (SELECT COUNT(e) FROM Entregable e JOIN e.hito h JOIN h.fase f WHERE f.proyecto.id = p.id AND e.estadoConfig.codigo NOT IN ('COMPLETADO', 'APROBADO') AND e.fechaLimite < :now),
+            p.peti,
+            CASE WHEN p.requiereCompletitudDirector = true AND p.completadoPorDirectorAt IS NULL THEN false ELSE true END
         )
         FROM Proyecto p
         WHERE p.estadoConfig.codigo != 'PENDIENTE_COMPLETAR'
@@ -133,7 +135,9 @@ public interface ProyectoRepository extends JpaRepository<Proyecto, String>, Jpa
     @Query("""
         SELECT new com.proyecta.api_gestion.application.readmodel.ProyectoReporteResumenDTO(
             p.id, p.nombre, p.avanceTotal, p.dependencia, p.estadoConfig.codigo,
-            (SELECT COUNT(e) FROM Entregable e JOIN e.hito h JOIN h.fase f WHERE f.proyecto.id = p.id AND e.estadoConfig.codigo NOT IN ('COMPLETADO', 'APROBADO') AND e.fechaLimite < :now)
+            (SELECT COUNT(e) FROM Entregable e JOIN e.hito h JOIN h.fase f WHERE f.proyecto.id = p.id AND e.estadoConfig.codigo NOT IN ('COMPLETADO', 'APROBADO') AND e.fechaLimite < :now),
+            p.peti,
+            CASE WHEN p.requiereCompletitudDirector = true AND p.completadoPorDirectorAt IS NULL THEN false ELSE true END
         )
         FROM Proyecto p
         WHERE p.estadoConfig.codigo = 'CON_RETRASOS'

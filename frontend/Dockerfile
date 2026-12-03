@@ -1,5 +1,5 @@
 # ---------- Build ----------
-FROM node:22-alpine AS build
+FROM docker.io/library/node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -16,7 +16,7 @@ RUN npm run build
 
 # ---------- Runtime ----------
 # Imagen de nginx sin privilegios (corre como usuario nginx, puerto 8080)
-FROM nginxinc/nginx-unprivileged:alpine
+FROM docker.io/nginxinc/nginx-unprivileged:alpine
 # Upstream del backend. Se puede sobrescribir por variable de entorno (compose/k8s).
 ENV BACKEND_URL=http://backend:8082
 # Plantilla procesada por envsubst en el arranque (/docker-entrypoint.sh):

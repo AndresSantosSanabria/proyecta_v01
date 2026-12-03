@@ -6,8 +6,10 @@ import {
 } from 'lucide-react';
 import advanceReportService from '../../../services/advanceReportService';
 import { emitToast } from '../../../utils/feedback';
+import { extractApiDetail } from '../../../utils/apiErrors';
 import { createSafePdfObjectUrl } from '../../../utils/safePdfPreview';
 import { useAuthContext } from '../../../context/AuthContext';
+import { usePermission } from '../../../hooks/usePermission';
 import './AdvanceReportActions.css';
 
 const ALLOWED_EXTENSIONS = ['pdf', 'pptx'];
@@ -15,6 +17,7 @@ const MAX_SIZE_MB = 20;
 
 const AdvanceReportActions = ({ projectId }) => {
   const { hasRole } = useAuthContext();
+  const canReviewAdvanceReport = usePermission('AVANCE:APROBAR');
   const [searchParams, setSearchParams] = useSearchParams();
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +42,6 @@ const AdvanceReportActions = ({ projectId }) => {
   const [showVersions, setShowVersions] = useState(false);
 
   const isDirector = hasRole('DIRECTOR_PROYECTO');
-  const isGestor = hasRole('GESTOR_PROYECTOS') || hasRole('GESTOR_TIC');
 
   const loadStatus = useCallback(async () => {
     if (!projectId) { setLoading(false); return; }
@@ -131,7 +133,7 @@ const AdvanceReportActions = ({ projectId }) => {
       setPanelOpen(false);
       emitToast({ title: 'Informe verificado', message: 'El informe de avance fue verificado.', tone: 'success' });
     } catch (err) {
-      emitToast({ title: 'Error', message: err?.response?.data?.message || 'No fue posible verificar.', tone: 'error' });
+      emitToast({ title: 'Error', message: extractApiDetail(err, 'No fue posible verificar.'), tone: 'error' });
     } finally {
       setVerifying(false);
     }
@@ -148,7 +150,7 @@ const AdvanceReportActions = ({ projectId }) => {
       setReturnText('');
       emitToast({ title: 'Informe devuelto', message: 'El informe fue devuelto al director.', tone: 'success' });
     } catch (err) {
-      emitToast({ title: 'Error', message: err?.response?.data?.message || 'No fue posible devolver.', tone: 'error' });
+      emitToast({ title: 'Error', message: extractApiDetail(err, 'No fue posible devolver.'), tone: 'error' });
     } finally {
       setReturning(false);
     }
@@ -393,7 +395,7 @@ const AdvanceReportActions = ({ projectId }) => {
               </>
             )}
 
-            {isGestor && isUploaded && !isVerified && (
+            {canReviewAdvanceReport && isUploaded && !isVerified && (
               <>
                 {showReturnForm ? (
                   <div className="ara-return-form">

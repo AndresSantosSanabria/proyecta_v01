@@ -1,6 +1,7 @@
 package com.proyecta.api_gestion.service.report;
 
 import com.proyecta.api_gestion.application.port.out.persistence.ProyectoRepositoryPort;
+import com.proyecta.api_gestion.application.port.out.persistence.ProyectoBeneficioImpactoRepositoryPort;
 import com.proyecta.api_gestion.config.PublicUrlProperties;
 import com.proyecta.api_gestion.domain.model.Entregable;
 import com.proyecta.api_gestion.domain.model.Fase;
@@ -52,7 +53,9 @@ class SeguimientoExcelGeneratorTest {
         PublicUrlProperties urlProperties = mock(PublicUrlProperties.class);
         when(urlProperties.getBase()).thenReturn("http://localhost:8082");
 
-        generator = new SeguimientoExcelGenerator(proyectos, evidencia, urlProperties);
+        ProyectoBeneficioImpactoRepositoryPort beneficios = mock(ProyectoBeneficioImpactoRepositoryPort.class);
+        when(beneficios.findByProyectoId(PROYECTO_ID)).thenReturn(Optional.empty());
+        generator = new SeguimientoExcelGenerator(proyectos, beneficios, evidencia, urlProperties);
     }
 
     @Test
@@ -80,33 +83,33 @@ class SeguimientoExcelGeneratorTest {
             Sheet avance = workbook.getSheetAt(0);
 
             // Ejecutado hito (O) y programa hito (U): solo en la primera fila de cada hito.
-            assertEquals("(G5*L5)+(G6*L6)", formula(avance, 4, 14));
-            assertEquals("(G5*T5)+(G6*T6)", formula(avance, 4, 20));
-            assertEquals("(G7*L7)+(G8*L8)+(G9*L9)", formula(avance, 6, 14));
-            assertEquals("(G7*T7)+(G8*T8)+(G9*T9)", formula(avance, 6, 20));
-            assertNull(formulaOrNull(avance, 5, 14), "la segunda fila del hito no debe repetir O");
-            assertNull(formulaOrNull(avance, 7, 20), "las filas siguientes al inicio no deben repetir U");
+            assertEquals("(G17*L17)+(G18*L18)", formula(avance, 16, 14));
+            assertEquals("(G17*T17)+(G18*T18)", formula(avance, 16, 20));
+            assertEquals("(G19*L19)+(G20*L20)+(G21*L21)", formula(avance, 18, 14));
+            assertEquals("(G19*T19)+(G20*T20)+(G21*T21)", formula(avance, 18, 20));
+            assertNull(formulaOrNull(avance, 17, 14), "la segunda fila del hito no debe repetir O");
+            assertNull(formulaOrNull(avance, 19, 20), "las filas siguientes al inicio no deben repetir U");
 
             // Ejecutado fase (P) y programa fase (V): ponderados por la ponderacion del hito.
-            assertEquals("(O5*E5)", formula(avance, 4, 15));
-            assertEquals("(U5*E5)", formula(avance, 4, 21));
-            assertEquals("(O7*E7)", formula(avance, 6, 15));
-            assertEquals("(U7*E7)", formula(avance, 6, 21));
-            assertNull(formulaOrNull(avance, 5, 15), "P solo se escribe en la primera fila de la fase");
-            assertNull(formulaOrNull(avance, 8, 21), "V solo se escribe en la primera fila de la fase");
+            assertEquals("(O17*E17)", formula(avance, 16, 15));
+            assertEquals("(U17*E17)", formula(avance, 16, 21));
+            assertEquals("(O19*E19)", formula(avance, 18, 15));
+            assertEquals("(U19*E19)", formula(avance, 18, 21));
+            assertNull(formulaOrNull(avance, 17, 15), "P solo se escribe en la primera fila de la fase");
+            assertNull(formulaOrNull(avance, 20, 21), "V solo se escribe en la primera fila de la fase");
 
             // Ejecutado pyto (Q) y programa pyto (W): ponderados por la ponderacion de la fase.
-            assertEquals("(P5*C5)+(P7*C7)", formula(avance, 4, 16));
-            assertEquals("(V5*C5)+(V7*C7)", formula(avance, 4, 22));
-            assertNull(formulaOrNull(avance, 6, 16), "Q solo se escribe en la primera fila de la tabla");
-            assertNull(formulaOrNull(avance, 8, 22), "W solo se escribe en la primera fila de la tabla");
+            assertEquals("(P17*C17)+(P19*C19)", formula(avance, 16, 16));
+            assertEquals("(V17*C17)+(V19*C19)", formula(avance, 16, 22));
+            assertNull(formulaOrNull(avance, 18, 16), "Q solo se escribe en la primera fila de la tabla");
+            assertNull(formulaOrNull(avance, 20, 22), "W solo se escribe en la primera fila de la tabla");
 
             // Las columnas de agrupacion quedan combinadas para que el valor se muestre una sola vez.
-            assertTrue(contieneMerges(avance, "O5:O6"), "falta la combinacion de O para el hito 1");
-            assertTrue(contieneMerges(avance, "O7:O9"), "falta la combinacion de O para el hito 2");
-            assertTrue(contieneMerges(avance, "Q5:Q9"), "falta la combinacion de Q para el proyecto");
-            assertTrue(contieneMerges(avance, "B5:B6"), "falta la combinacion de la fase 1");
-            assertTrue(contieneMerges(avance, "B7:B9"), "falta la combinacion de la fase 2");
+            assertTrue(contieneMerges(avance, "O17:O18"), "falta la combinacion de O para el hito 1");
+            assertTrue(contieneMerges(avance, "O19:O21"), "falta la combinacion de O para el hito 2");
+            assertTrue(contieneMerges(avance, "Q17:Q21"), "falta la combinacion de Q para el proyecto");
+            assertTrue(contieneMerges(avance, "B17:B18"), "falta la combinacion de la fase 1");
+            assertTrue(contieneMerges(avance, "B19:B21"), "falta la combinacion de la fase 2");
         }
     }
 
@@ -115,20 +118,32 @@ class SeguimientoExcelGeneratorTest {
         try (Workbook workbook = abrir()) {
             Sheet avance = workbook.getSheetAt(0);
 
-            // Resumen bajo la tabla (fila 10) y bloque de indicadores desde la fila 12.
-            assertTrue(formula(avance, 9, 24).startsWith("COUNTIFS($Y$5:$Y$9"));
-            assertEquals("INDICADORES AL CORTE", texto(avance, 11, 23));
-            assertEquals("Fecha de corte", texto(avance, 12, 23));
-            assertEquals("COUNTIFS(I5:I9,\"<=\"&Y13,I5:I9,\"<>\")", formula(avance, 13, 24));
-            assertEquals("COUNTIFS(J5:J9,\"<=\"&Y13,J5:J9,\"<>\",L5:L9,1)", formula(avance, 14, 24));
-            assertTrue(formula(avance, 15, 24).startsWith("SUMPRODUCT(--(J5:J9<=Y13)"));
+            // Resumen bajo la tabla (fila 22) y bloque de indicadores desde la fila 24.
+            assertTrue(formula(avance, 21, 24).startsWith("COUNTIFS($Y$17:$Y$21"));
+            assertEquals("INDICADORES AL CORTE", texto(avance, 23, 23));
+            assertEquals("Fecha de corte", texto(avance, 24, 23));
+            assertEquals("COUNTIFS(I17:I21,\"<=\"&Y25,I17:I21,\"<>\")", formula(avance, 25, 24));
+            assertEquals("COUNTIFS(J17:J21,\"<=\"&Y25,J17:J21,\"<>\",L17:L21,1)", formula(avance, 26, 24));
+            assertTrue(formula(avance, 27, 24).startsWith("SUMPRODUCT(--(J17:J21<=Y25)"));
 
             // Eficacia = entregados al corte / programados al corte.
-            assertEquals("MIN(1,IFERROR(Y15/Y14,0))", formula(avance, 16, 24));
+            assertEquals("MIN(1,IFERROR(Y27/Y26,0))", formula(avance, 28, 24));
 
             // Eficiencia = entregados a tiempo / entregados al corte (sin tope MIN(1,...)).
-            assertEquals("IFERROR(Y16/Y15,0)", formula(avance, 17, 24));
-            assertEquals("Entregados a tiempo / Entregados al corte", texto(avance, 17, 25));
+            assertEquals("IFERROR(Y27/Y26,0)", formula(avance, 29, 24));
+            assertEquals("Entregados a tiempo / Entregados al corte", texto(avance, 29, 25));
+        }
+    }
+
+    @Test
+    void escribeLaDescripcionDelEntregableEnLaColumnaMayor() throws Exception {
+        // La observacion del reporte pide la descripcion (no el nombre) en la tabla mayor.
+        try (Workbook workbook = abrir()) {
+            Sheet avance = workbook.getSheetAt(0);
+            assertEquals("DESCRIPCION", texto(avance, 15, 7));
+            assertEquals("Descripcion E01", texto(avance, 16, 7));
+            assertEquals(PROYECTO_ID, texto(avance, 3, 7));
+            assertEquals("FORTALECIMIENTO DEL PROCESO DE GESTION DOCUMENTAL", texto(avance, 4, 7));
         }
     }
 
@@ -200,7 +215,7 @@ class SeguimientoExcelGeneratorTest {
         Entregable entregable = new Entregable();
         entregable.setId(id);
         entregable.setNombre(nombre);
-        entregable.setDescripcion(nombre);
+        entregable.setDescripcion("Descripcion " + nombre);
         entregable.setPonderacion(BigDecimal.valueOf(100));
         entregable.setFechaLimite(fechaLimite);
         entregable.setFechaEntregaReal(fechaEntrega);

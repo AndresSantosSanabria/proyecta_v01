@@ -42,7 +42,8 @@ public final class EstadoTodosProyectosPdfGenerator {
     private static final Color COLOR_MUTED = new Color(94, 104, 117);
     private static final Color COLOR_BORDER = new Color(197, 207, 219);
     private static final String NO_DISPONIBLE = "No disponible";
-    public byte[] build(List<ProyectoReporteResumenDTO> proyectos, LocalDate corte, String detailMode) {
+    public byte[] build(List<ProyectoReporteResumenDTO> proyectos, LocalDate corte, String detailMode,
+                        String vigenciaPlan, String filtroAplicado) {
         try (PDDocument document = new PDDocument();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             FontPack fonts = FontPack.load(document);
@@ -51,6 +52,8 @@ public final class EstadoTodosProyectosPdfGenerator {
             canvas.startPage();
             canvas.renderHeader();
             canvas.renderTitle();
+            canvas.vigenciaPlan = vigenciaPlan == null ? "" : vigenciaPlan;
+            canvas.filtroAplicado = filtroAplicado == null ? "" : filtroAplicado;
             canvas.renderMeta(corte);
             canvas.renderDetailMode(mode);
             canvas.renderTable(proyectos, mode);
@@ -69,6 +72,8 @@ public final class EstadoTodosProyectosPdfGenerator {
         private final PDImageXObject footerLogo;
         private PDPageContentStream content;
         private float cursorY;
+        private String vigenciaPlan = "";
+        private String filtroAplicado = "";
 
         private PdfCanvas(PDDocument document, FontPack fonts) throws IOException {
             this.document = document;
@@ -102,11 +107,13 @@ public final class EstadoTodosProyectosPdfGenerator {
 
         void renderMeta(LocalDate corte) throws IOException {
             cursorY = 690f;
-            drawLabelValue("FILTRO:", "[Proyectos PETI]", cursorY, true);
-            cursorY -= 24f;
+            if (filtroAplicado != null && !filtroAplicado.isBlank()) {
+                drawLabelValue("FILTRO:", "[" + filtroAplicado + "]", cursorY, true);
+                cursorY -= 24f;
+            }
             drawLabelValue("Fecha del reporte:", formatDate(corte), cursorY, false);
             cursorY -= 24f;
-            drawLabelValue("Vigencia:", vigenciaGlobal(), cursorY, false);
+            drawLabelValue("Vigencia:", safe(vigenciaPlan), cursorY, false);
             cursorY -= 30f;
         }
 
@@ -140,7 +147,7 @@ public final class EstadoTodosProyectosPdfGenerator {
                         "Código del proyecto",
                         "Nombre del proyecto",
                         "Avance total del proyecto (%)",
-                        "Estado del proyecto (En desarrollo - cerrado)"
+                        "Estado del proyecto"
                 };
                 headerSizes = new float[]{8.6f, 8.6f, 8.3f, 8.0f};
             }
@@ -378,11 +385,6 @@ public final class EstadoTodosProyectosPdfGenerator {
 
         private String formatDate(LocalDate date) {
             return date == null ? "[DD/MM/AAAA]" : date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        }
-
-        private String vigenciaGlobal() {
-            int year = LocalDate.now(ZoneId.systemDefault()).getYear();
-            return year + "-" + (year + 3);
         }
 
         private PDImageXObject loadImage(PDDocument document, String classpath) throws IOException {

@@ -1313,7 +1313,7 @@ const SecurityConfigPage = () => {
                         <td colSpan={7} className="table-empty-cell">
                           <div className="empty-state">
                             <strong>Usuarios no disponibles</strong>
-                            <span>El backend devolvió un error al consultar la relación proyecta_db.usuarios. Revisa la base de datos o la migración de ese esquema.</span>
+                            <span>El servidor devolvió un error al consultar la relación proyecta_db.usuarios. Revisa la base de datos o la migración de ese esquema.</span>
                           </div>
                         </td>
                       </tr>

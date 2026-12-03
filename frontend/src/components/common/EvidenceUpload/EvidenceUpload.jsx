@@ -14,7 +14,7 @@ const STATE = {
 const MAX_SIZE_MB = 20;
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
 
-const EvidenceUpload = ({ proyectoId, entregableId, mode = 'cargar', onClose, onSuccess }) => {
+const EvidenceUpload = ({ proyectoId, entregableId, entregableNombre = '', entregableOrden = null, mode = 'cargar', onClose, onSuccess }) => {
   const canUploadEvidence = usePermission('EVIDENCIA:CARGAR');
   const [state, setState] = useState(STATE.IDLE);
   const [progress, setProgress] = useState(0);
@@ -27,9 +27,16 @@ const EvidenceUpload = ({ proyectoId, entregableId, mode = 'cargar', onClose, on
   }
 
   const isCorrectionMode = mode === 'subsanar';
+  // Cada proyecto es independiente: el id de la base de datos es global (otro
+  // proyecto puede tener el #31), por lo que el numerador que se muestra se
+  // calcula dentro del proyecto (1, 2, 3...) y se acompaña del nombre real.
+  const ordenEntregable = entregableOrden ?? entregableId;
+  const etiquetaEntregable = entregableNombre
+    ? `Entregable #${ordenEntregable} · ${entregableNombre}`
+    : `Entregable #${ordenEntregable}`;
   const title = isCorrectionMode
-    ? `Subsanar Evidencia - Entregable #${entregableId}`
-    : `Subir Evidencia - Entregable #${entregableId}`;
+    ? `Subsanar Evidencia - ${etiquetaEntregable}`
+    : `Subir Evidencia - ${etiquetaEntregable}`;
   const submitLabel = isCorrectionMode ? 'Cargar Subsanación' : 'Subir Evidencia';
   const successMessage = isCorrectionMode
     ? 'Subsanación cargada exitosamente. Queda nuevamente en revisión del gestor.'
@@ -103,7 +110,6 @@ const EvidenceUpload = ({ proyectoId, entregableId, mode = 'cargar', onClose, on
       <div className="evidence-upload-modal" role="presentation" onClick={(e) => e.stopPropagation()}>
         <div className="evidence-upload-header">
           <h3>{title}</h3>
-          <h3>Subir Evidencia — Entregable #{entregableId}</h3>
           <button type="button" className="evidence-close-btn" onClick={onClose}>
             <X size={18} />
           </button>

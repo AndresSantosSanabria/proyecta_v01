@@ -12,6 +12,7 @@ import Paso6MatrizRiesgos from '../features/wizard/steps/Paso6MatrizRiesgos';
 import Paso7GestionDocumental from '../features/wizard/steps/Paso6GestionDocumental';
 import configCatalogService from '../../services/configCatalogService';
 import projectService from '../../services/projectService';
+import documentService from '../../services/documentService';
 import { emitToast } from '../../utils/feedback';
 import '../../pages/NewProjectPage/NewProjectPage.css';
 import './ProjectOnboardingWizard.css';
@@ -254,6 +255,7 @@ const ProjectOnboardingWizard = ({
   const [petiCatalogLoading, setPetiCatalogLoading] = useState(false);
   const [dependencias, setDependencias] = useState([]);
   const [entregableFiles, setEntregableFiles] = useState({});
+  const [uploadingDocuments, setUploadingDocuments] = useState({});
 
   // Backend draft states
   const [fasesCompletadas, setFasesCompletadas] = useState({});
@@ -356,6 +358,32 @@ const ProjectOnboardingWizard = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project?.id]);
 
+  useEffect(() => {
+    let active = true;
+    const loadUploadedDocuments = async () => {
+      if (!project?.id) return;
+      try {
+        const response = await documentService.listarDocumentos(project.id);
+        const data = response?.data?.data ?? response?.data ?? response;
+        const byType = Object.fromEntries((data?.documentos || []).map((doc) => [doc.tipoDocumento, doc]));
+        if (!active) return;
+        setForm((current) => ({
+          ...current,
+          actaConstitucionPdf: byType.ACTA_CONSTITUCION
+            ? { name: byType.ACTA_CONSTITUCION.nombreOriginal, size: byType.ACTA_CONSTITUCION.tamanoBytes, persisted: true }
+            : current.actaConstitucionPdf,
+          cronogramaPdf: byType.CRONOGRAMA
+            ? { name: byType.CRONOGRAMA.nombreOriginal, size: byType.CRONOGRAMA.tamanoBytes, persisted: true }
+            : current.cronogramaPdf,
+        }));
+      } catch (loadError) {
+        console.error('No fue posible recuperar los documentos guardados:', loadError);
+      }
+    };
+    void loadUploadedDocuments();
+    return () => { active = false; };
+  }, [project?.id]);
+
   const projectSummary = useMemo(() => ({
     codigo: project?.codigo || project?.id || 'PENDIENTE',
     nombre: project?.nombre || project?.nombreProyecto || 'Proyecto sin nombre',
@@ -409,7 +437,32 @@ const ProjectOnboardingWizard = ({
     return merged;
   };
 
-  const handleChange = (partialData) => {
+  const handleChange = async (partialData) => {
+    const documentFields = { actaConstitucionPdf: 'ACTA_CONSTITUCION', cronogramaPdf: 'CRONOGRAMA' };
+    const fileEntry = Object.entries(partialData).find(([field, value]) =>
+      documentFields[field] && typeof File !== 'undefined' && value instanceof File);
+    if (fileEntry) {
+      const [field, file] = fileEntry;
+      setUploadingDocuments((current) => ({ ...current, [field]: true }));
+      setErrors((current) => ({ ...current, [field]: null }));
+      try {
+        await documentService.cargarDocumento(project.id, documentFields[field], file,
+          'Documento cargado durante el proceso de completar información del proyecto');
+        const persistedFile = { name: file.name, size: file.size, persisted: true };
+        setForm((current) => {
+          const merged = mergeForm(current, { [field]: persistedFile });
+          saveState(project, step, merged);
+          return merged;
+        });
+      } catch (uploadError) {
+        const detail = uploadError?.response?.data?.detail || uploadError?.response?.data?.message || uploadError?.message;
+        setErrors((current) => ({ ...current, [field]: `No se pudo guardar el documento: ${detail || 'intente de nuevo.'}` }));
+        emitToast({ tone: 'error', title: 'Documento no guardado', message: detail || 'No fue posible guardar el archivo en el servidor.' });
+      } finally {
+        setUploadingDocuments((current) => ({ ...current, [field]: false }));
+      }
+      return;
+    }
     const merged = mergeForm(form, partialData);
     setForm(merged);
     saveState(project, step, merged);
@@ -538,14 +591,14 @@ const ProjectOnboardingWizard = ({
             if (!entregable.descripcion?.trim()) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_descripcion`] = 'La descripción del entregable es obligatoria.';
             if (!entregable.ponderacion || parseFloat(entregable.ponderacion) <= 0) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_ponderacion`] = 'La ponderacion del entregable debe ser mayor a 0.';
             if (!entregable.fechaInicio) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaInicio`] = 'La fecha de inicio es obligatoria.';
-            if (!entregable.fechaLimite) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha limite es obligatoria.';
+            if (!entregable.fechaLimite) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha de corte es obligatoria.';
             if (entregable.fechaInicio && entregable.fechaLimite && new Date(entregable.fechaLimite) < new Date(entregable.fechaInicio)) {
-              nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha limite debe ser mayor o igual a la fecha de inicio.';
+              nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha de corte debe ser mayor o igual a la fecha de inicio.';
             }
             if (entregable.fechaLimite && isRetroactiveDate(entregable.fechaLimite)) {
               const fileKey = `${faseIndex}-${hitoIndex}-${entregableIndex}`;
               if (!entregableFiles[fileKey]) {
-                nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha limite es anterior a hoy.';
+                nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha de corte es anterior a hoy.';
               }
             }
           });
@@ -758,6 +811,7 @@ const ProjectOnboardingWizard = ({
             const file = entregableFiles[fileKey];
             return {
               nombre: entregable.nombre,
+              descripcion: entregable.descripcion?.trim() || null,
               ponderacion: parseFloat(entregable.ponderacion),
               fechaInicio: entregable.fechaInicio,
               fechaLimite: entregable.fechaLimite,
@@ -804,16 +858,12 @@ const ProjectOnboardingWizard = ({
     const payload = buildPayload();
     console.log('[FURAG] Body enviado al backend:', JSON.stringify(payload.furag, null, 2));
     console.log('[PAYLOAD COMPLETO]', JSON.stringify(payload, null, 2));
-    onComplete?.(payload, {
-      actaConstitucionPdf: form.actaConstitucionPdf || null,
-      cronogramaPdf: form.cronogramaPdf || null,
-      entregableFiles,
-    });
+    onComplete?.(payload, { entregableFiles });
   };
 
   const renderStep = () => {
     if (step === 1) {
-      return <Paso7GestionDocumental data={form} onChange={handleChange} errors={errors} />;
+      return <Paso7GestionDocumental data={form} onChange={handleChange} errors={errors} uploading={uploadingDocuments} />;
     }
 
     if (step === 2) {
@@ -1047,9 +1097,9 @@ const ProjectOnboardingWizard = ({
           <div className="project-onboarding__footer">
             <span />
             <div className="compact-toolbar">
-              <button type="button" className="btn-primary" onClick={handleSubmit} disabled={saving}>
+              <button type="button" className="btn-primary" onClick={handleSubmit} disabled={saving || Object.values(uploadingDocuments).some(Boolean)}>
                 <Save size={16} />
-                {saving ? 'Guardando...' : 'Completar proyecto'}
+                {Object.values(uploadingDocuments).some(Boolean) ? 'Guardando documentos...' : saving ? 'Guardando...' : 'Completar proyecto'}
               </button>
             </div>
           </div>

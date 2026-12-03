@@ -51,16 +51,18 @@ public class ReporteController implements IReporteController {
     @Override
     @GetMapping("/todos-los-proyectos")
     @PreAuthorize("@proyectoSecurity.canAccessGlobal('PROYECTO:VER', authentication)")
-    public ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getTodosLosProyectos() {
-        List<ProyectoReporteResumenDTO> reportes = reporteService.obtenerTodosLosProyectos();
+    public ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getTodosLosProyectos(
+            @RequestParam(required = false) String peti) {
+        List<ProyectoReporteResumenDTO> reportes = reporteService.obtenerTodosLosProyectos(peti);
         return ResponseEntity.ok(ApiResponse.success(reportes, "Reporte de todos los proyectos obtenido con exito"));
     }
 
     @Override
     @GetMapping("/proyectos-con-retrasos")
     @PreAuthorize("@proyectoSecurity.canAccessGlobal('PROYECTO:VER', authentication)")
-    public ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getProyectosConRetrasos() {
-        List<ProyectoReporteResumenDTO> reportes = reporteService.obtenerProyectosConRetrasos();
+    public ResponseEntity<ApiResponse<List<ProyectoReporteResumenDTO>>> getProyectosConRetrasos(
+            @RequestParam(required = false) String peti) {
+        List<ProyectoReporteResumenDTO> reportes = reporteService.obtenerProyectosConRetrasos(peti);
         return ResponseEntity.ok(ApiResponse.success(reportes, "Reporte de proyectos con retrasos obtenido con exito"));
     }
 
@@ -109,8 +111,9 @@ public class ReporteController implements IReporteController {
     @GetMapping("/portafolio/descargar")
     @PreAuthorize("@proyectoSecurity.canAccessGlobal('PROYECTO:VER', authentication)")
     public ResponseEntity<byte[]> descargarReportePortafolioPdf(
-            @RequestParam(required = false, defaultValue = "resumido") String detailMode) {
-        byte[] content = reporteService.generarReportePortafolioPdf(detailMode);
+            @RequestParam(required = false, defaultValue = "resumido") String detailMode,
+            @RequestParam(required = false) String peti) {
+        byte[] content = reporteService.generarReportePortafolioPdf(detailMode, peti);
         return ResponseEntity.ok()
                 .header(HEADER_CACHE_CONTROL, VALUE_NO_STORE)
                 .header(HEADER_PRAGMA, VALUE_NO_CACHE)
@@ -123,8 +126,9 @@ public class ReporteController implements IReporteController {
     @GetMapping("/proyectos-con-retrasos/descargar")
     @PreAuthorize("@proyectoSecurity.canAccessGlobal('PROYECTO:VER', authentication)")
     public ResponseEntity<byte[]> descargarReporteProyectosConRetrasosPdf(
-            @RequestParam(required = false, defaultValue = "resumido") String detailMode) {
-        byte[] content = reporteService.generarReporteProyectosConRetrasosPdf(detailMode);
+            @RequestParam(required = false, defaultValue = "resumido") String detailMode,
+            @RequestParam(required = false) String peti) {
+        byte[] content = reporteService.generarReporteProyectosConRetrasosPdf(detailMode, peti);
         return ResponseEntity.ok()
                 .header(HEADER_CACHE_CONTROL, VALUE_NO_STORE)
                 .header(HEADER_PRAGMA, VALUE_NO_CACHE)

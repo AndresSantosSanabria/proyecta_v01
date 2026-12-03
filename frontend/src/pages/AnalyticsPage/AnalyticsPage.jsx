@@ -1444,13 +1444,13 @@ const AnalyticsPage = () => {
               <div className="analytics-empty">Sin dependencias para el filtro activo.</div>
             ) : (
               <div className="chart-container">
-                <ResponsiveContainer width="100%" height={320}>
-                  <BarChart data={barByDependencyData} margin={{ top: 10, right: 10, left: 0, bottom: 50 }}>
+                <ResponsiveContainer width="100%" height={340}>
+                  <BarChart data={barByDependencyData} margin={{ top: 10, right: 10, left: 0, bottom: 80 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} />
-                    <XAxis dataKey="name" tick={{ ...axisStyle, fontSize: 10 }} angle={-35} textAnchor="end" interval={0} />
+                    <XAxis dataKey="name" tick={{ ...axisStyle, fontSize: 10 }} angle={-35} textAnchor="end" interval={0} height={72} />
                     <YAxis unit="%" domain={[0, 100]} tick={axisStyle} />
                     <Tooltip content={<BarTooltipContent />} cursor={{ fill: 'var(--border-color)', opacity: 0.3 }} />
-                    <Legend wrapperStyle={{ paddingTop: '8px', fontSize: '12px' }} />
+                    <Legend verticalAlign="top" align="right" wrapperStyle={{ fontSize: '12px', paddingBottom: '8px' }} />
                     <Bar dataKey="Avance" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={20} />
                     <Bar dataKey="Eficacia" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={20} />
                     <Bar dataKey="Eficiencia" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={20} />

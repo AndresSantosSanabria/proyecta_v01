@@ -184,7 +184,7 @@ const AdvanceReportConfigPanel = () => {
         <h4><Clock size={15} /> Fechas y Ventanas</h4>
         <div className="arp-grid">
           <div className="arp-field">
-            <label htmlFor="arp-due-date">Fecha limite del informe</label>
+            <label htmlFor="arp-due-date">Fecha de corte del informe</label>
             <input
               id="arp-due-date"
               type="date"
@@ -203,7 +203,7 @@ const AdvanceReportConfigPanel = () => {
               value={settings.pre_due_window_days}
               onChange={(e) => handleChange('pre_due_window_days', e.target.value)}
             />
-            <span className="arp-hint">Dias antes de la fecha limite para iniciar notificaciones.</span>
+            <span className="arp-hint">Dias antes de la fecha de corte para iniciar notificaciones.</span>
           </div>
           <div className="arp-field">
             <label htmlFor="arp-pre-due-interval-days">Intervalo previo (dias)</label>

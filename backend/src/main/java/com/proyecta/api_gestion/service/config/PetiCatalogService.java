@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -88,6 +90,33 @@ public class PetiCatalogService {
         return systemParameterService.getCsv(SystemParameterKeys.PETI_VIGENCIAS, DEFAULT_VIGENCIAS);
     }
 
+    /**
+     * Vigencia del plan PETI (rango configurado en estrategia_peti_config, p. ej. 2024-2027).
+     * Es la referencia que usan los reportes; no se inventa un rango a partir del anio en curso.
+     */
+    @Transactional(readOnly = true)
+    public String getVigenciaPlan() {
+        List<EstrategiaPetiConfig> estrategias = estrategiaRepositoryPort.findByActivoTrueOrderByOrdenAsc();
+        String desde = estrategias.stream()
+                .map(EstrategiaPetiConfig::getVigenciaDesde)
+                .filter(value -> value != null && !value.isBlank())
+                .min(String::compareTo)
+                .orElse(null);
+        String hasta = estrategias.stream()
+                .map(EstrategiaPetiConfig::getVigenciaHasta)
+                .filter(value -> value != null && !value.isBlank())
+                .max(String::compareTo)
+                .orElse(null);
+        if (desde != null && hasta != null) {
+            return desde + "-" + hasta;
+        }
+        if (hasta != null) {
+            return hasta;
+        }
+        int year = LocalDate.now(ZoneId.systemDefault()).getYear();
+        return String.valueOf(year);
+    }
+
     @Transactional(readOnly = true)
     public List<CatalogOptionDTO> getEstrategias() {
         List<ListaParametricaConfig> items = listaParametricaRepositoryPort.findByListaClaveAndActivoTrueOrderByOrdenAsc("ESTRATEGIA_PETI");
@@ -111,8 +140,7 @@ public class PetiCatalogService {
     }
 
     @Transactional
-    public EstrategiaPetiConfig resolveEstrategiaConfig(String value) {
-        String code = normalizeCode(value);
+    public EstrategiaPetiConfig resolveEstrategiaConfig(String value) {        String code = normalizeCode(value);
         if (code == null) {
             return null;
         }

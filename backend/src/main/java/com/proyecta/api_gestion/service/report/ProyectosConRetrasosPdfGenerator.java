@@ -93,7 +93,7 @@ public final class ProyectosConRetrasosPdfGenerator {
         private void renderMeta(LocalDate corte) throws IOException {
             drawLabelValue("FILTRO:", "[Todos los proyectos]", 660f, true);
             drawLabelValue("Fecha del reporte:", formatDate(corte), 620f, false);
-            drawLabelValue("Vigencia:", "[2024-2027]", 595f, false);
+            drawLabelValue("Vigencia:", "[" + corte.getYear() + "]", 595f, false);
             cursorY = 530f;
         }
 

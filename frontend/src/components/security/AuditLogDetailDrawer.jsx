@@ -248,7 +248,7 @@ const generateRecomendaciones = (log, isError, errorDetails) => {
     if (excClass.includes('NullPointerException') || excClass.includes('IllegalArgument')) {
       recs.push({
         titulo: 'Corregir validaciones en el servidor',
-        descripcion: 'Se detecto un error de validacion de datos. Agregar validaciones null-safe en el backend y validaciones de formulario en el frontend antes del envio.',
+        descripcion: 'Se detecto un error de validacion de datos. Agregar validaciones null-safe en el servidor y validaciones de formulario en el navegador antes del envio.',
         prioridad: 'alta',
       });
     }

@@ -211,7 +211,7 @@ const ProtectedRoute = () => {
       <ProtectedErrorState
         title={isBackendUserIssue ? 'La sesion no pudo validarse' : 'No fue posible iniciar sesion'}
         message={isBackendUserIssue
-          ? 'Tu usuario se autentico correctamente, pero el backend no lo pudo resolver o ya no esta activo. Intenta volver a entrar para refrescar los datos.'
+          ? 'Tu usuario se autentico correctamente, pero el sistema no lo pudo resolver o ya no esta activo. Intenta volver a entrar para refrescar los datos.'
           : message}
         onRetry={() => {
           loginTriggeredRef.current = false;
