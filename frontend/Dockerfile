@@ -23,6 +23,9 @@ ENV BACKEND_URL=http://backend:8082
 # sustituye ${BACKEND_URL} y deja intactas las variables de nginx ($host, etc.)
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
+# Alias estable para que una pestaña con HTML antiguo no quede sin estilos
+# mientras termina de actualizar la referencia al CSS con hash.
+COPY --from=build /app/dist/assets/index-*.css /usr/share/nginx/html/assets/app.css
 # --chmod requiere BuildKit (habilitado por defecto en Docker Desktop / compose v2)
 COPY --chmod=755 app-entrypoint.sh /app-entrypoint.sh
 # El html debe ser escribible por nginx para generar /config.js en cada arranque.

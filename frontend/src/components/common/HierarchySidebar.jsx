@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react';
 import { CheckCircle, AlertTriangle, ChevronRight, Layers, Flag, Package, X } from 'lucide-react';
 import './HierarchySidebar.css';
 
-const sumPonderacion = (items) => items.reduce((s, i) => s + (Number.parseFloat(i.ponderacion) || 0), 0);
+const sumPonderacion = (items) => items.reduce(
+  (sum, item) => sum + (Number.parseFloat(String(item.ponderacion ?? '').replace(',', '.')) || 0),
+  0,
+);
 
 const PesoTag = ({ value }) => {
   const num = Number.parseFloat(value) || 0;
@@ -11,7 +14,7 @@ const PesoTag = ({ value }) => {
 
 const SumaBadge = ({ items }) => {
   const total = sumPonderacion(items);
-  const ok = Math.abs(total - 100) < 0.01;
+  const ok = Math.round(total * 100) === 10_000;
   return (
     <span className={`hs-sidebar__suma ${ok ? 'hs-sidebar__suma--ok' : 'hs-sidebar__suma--error'}`}>
       {ok ? <CheckCircle size={11} /> : <AlertTriangle size={11} />}

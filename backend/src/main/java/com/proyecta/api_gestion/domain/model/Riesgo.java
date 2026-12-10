@@ -75,7 +75,7 @@ public class Riesgo {
     @Column(name = "acciones_mitigacion", columnDefinition = "TEXT")
     private String accionesMitigacion;
 
-    @Column(name = "entidad_responsable", length = 150)
+    @Column(name = "entidad_responsable", columnDefinition = "TEXT")
     private String entidadResponsable;
 
     @Column(name = "rol_responsable", length = 150)

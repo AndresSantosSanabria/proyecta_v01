@@ -22,10 +22,10 @@ export function escapeHTML(str) {
 const WORD_SEGMENT_RE = /([\p{L}\p{M}]+)/u;
 const WORD_ONLY_RE = /^[\p{L}\p{M}]+$/u;
 
-function highlightSegment(segment, errors) {
+function highlightSegment(segment, errors, start) {
   if (segment && WORD_ONLY_RE.test(segment) && errors?.has(segment.toLowerCase())) {
     const safeWord = escapeHTML(segment);
-    return `<mark class="spell-error" data-word="${safeWord}">${safeWord}</mark>`;
+    return `<mark class="spell-error" data-word="${safeWord}" data-start="${start}" data-end="${start + segment.length}">${safeWord}</mark>`;
   }
   return escapeHTML(segment);
 }
@@ -40,17 +40,22 @@ export function buildSpellHighlightHtml(value, errors, options = {}) {
   const safeValue = value || '';
   if (!safeValue) return '';
 
-  const renderLine = (line) =>
-    line
-      .split(WORD_SEGMENT_RE)
-      .map((segment) => highlightSegment(segment, errors))
-      .join('');
+  const renderLine = (line, offset) => {
+    let cursor = offset;
+    return line.split(WORD_SEGMENT_RE).map((segment) => {
+      const html = highlightSegment(segment, errors, cursor);
+      cursor += segment.length;
+      return html;
+    }).join('');
+  };
 
   if (options.multiline) {
-    return safeValue
-      .split('\n')
-      .map((line) => (line ? renderLine(line) : '&nbsp;'))
-      .join('\n');
+    let offset = 0;
+    return safeValue.split('\n').map((line) => {
+      const html = line ? renderLine(line, offset) : '&nbsp;';
+      offset += line.length + 1;
+      return html;
+    }).join('\n');
   }
-  return renderLine(safeValue);
+  return renderLine(safeValue, 0);
 }

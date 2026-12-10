@@ -98,6 +98,7 @@ const Paso6MatrizRiesgos = ({ data, onChange, errors }) => {
               rows={3}
               placeholder="Describa el riesgo identificado"
             />
+            <span className="field-help">{(riesgo.descripcion || '').length}/400 caracteres</span>
             {errors[`riesgo_${idx}_descripcion`] && (
               <span className="error-text">{errors[`riesgo_${idx}_descripcion`]}</span>
             )}
@@ -175,11 +176,14 @@ const Paso6MatrizRiesgos = ({ data, onChange, errors }) => {
             <input
               id={`riesgo_${idx}_responsable`}
               type="text"
-              className="form-input"
+              className={'form-input ' + (errors[`riesgo_${idx}_responsable`] ? 'input-error' : '')}
               value={riesgo.entidadResponsable}
               onChange={(e) => handleChange(idx, 'entidadResponsable', e.target.value)}
               placeholder="Entidad o persona responsable"
             />
+            {errors[`riesgo_${idx}_responsable`] && (
+              <span className="error-text">{errors[`riesgo_${idx}_responsable`]}</span>
+            )}
           </div>
         </div>
       </div>

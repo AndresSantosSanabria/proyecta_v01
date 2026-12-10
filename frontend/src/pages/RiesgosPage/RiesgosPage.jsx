@@ -898,8 +898,9 @@ const RiesgosPage = () => {
                 <span className="panel-chip">Referencia rápida</span>
                 <h2 id="matrix-help-title">Cómo funciona la matriz de riesgos</h2>
                 <p>
-                  La matriz traduce probabilidad e impacto en un nivel de riesgo estandarizado. El color ayuda a
-                  leer la severidad de un vistazo y el control siempre debe bajar el residual.
+                  Primero indica qué tan posible es que ocurra el riesgo y qué tan graves serían sus consecuencias.
+                  La matriz combina esas respuestas para mostrar su nivel. Después registra las medidas que aplicarás
+                  y vuelve a valorar el riesgo para saber cuánto podría reducirse.
                 </p>
                 <div className="matrix-help-summary">
                   <span className="summary-pill success">Tratados: {treatmentStats.TRATADO}</span>
@@ -926,8 +927,8 @@ const RiesgosPage = () => {
                   <strong>El sistema cruza ambos valores y asigna BAJO, MODERADO, ALTO o EXTREMO.</strong>
                 </article>
                 <article>
-                  <span>4. Residual</span>
-                  <strong>Después de controles, el nivel esperado debe bajar si la mitigación funciona.</strong>
+                  <span>4. Riesgo después de aplicar medidas</span>
+                  <strong>Vuelve a valorarlo. Si sigue alto, define acciones adicionales para reducirlo.</strong>
                 </article>
               </section>
 

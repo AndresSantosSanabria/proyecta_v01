@@ -10,6 +10,7 @@ import java.time.LocalDate;
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 @AttributeOverride(name = "id", column = @Column(name = "entregable_id"))
 @AttributeOverride(name = "nombre", column = @Column(nullable = false, length = 300))
+@AttributeOverride(name = "descripcion", column = @Column(name = "descripcion", columnDefinition = "TEXT"))
 public class Entregable extends ProyectoNodoBase {
 
     @ManyToOne(fetch = FetchType.EAGER)

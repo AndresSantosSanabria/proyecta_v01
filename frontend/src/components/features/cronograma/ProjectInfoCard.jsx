@@ -9,7 +9,7 @@ const ProjectInfoCard = ({ displayResumen, expanded, onToggleExpanded }) => {
   };
 
   const compactItems = [
-    { label: 'Fecha inicio', value: displayResumen.fechaInicio, tone: 'neutral' },
+    { label: 'Fecha de corte', value: displayResumen.fechaInicio, tone: 'neutral' },
     { label: 'Director', value: displayResumen.director, tone: 'neutral' },
     { label: 'Dependencia', value: displayResumen.dependencia, tone: 'neutral' },
     { label: 'Objetivo General', value: displayResumen.meta, tone: 'neutral' },

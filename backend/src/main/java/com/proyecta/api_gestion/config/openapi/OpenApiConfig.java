@@ -34,9 +34,17 @@ import org.springframework.context.annotation.Configuration;
             **Endpoints públicos:** `/api/v1/public/**` no requiere token; están protegidos con \
             rate limit por IP (429) y firma HMAC o token opaco (404 si la firma no es válida).
 
-            **Errores:** los errores de negocio siguen Problem Details (RFC 9457) con el formato \
-            `{type, title, status, detail}`. El 401 de token ausente/inválido devuelve \
-            `{status, error, message, path, timestamp, action}`.
+            **Respuestas exitosas:** las operaciones JSON retornan `ApiResponse<T>` con \
+            `success`, `message`, `timestamp` y `data`; las descargas usan el tipo de contenido \
+            binario indicado por cada operación.
+
+            **Errores:** los errores de validación y negocio siguen Problem Details (RFC 9457) \
+            con `{type, title, status, detail}`. El 401 de token ausente/inválido devuelve \
+            `{status, error, message, path, timestamp, action}`. Enlaces públicos con firma \
+            inválida devuelven 404 genérico y el límite de solicitudes devuelve 429.
+
+            **Documentación:** Swagger UI está en `/swagger-ui.html` y la especificación JSON \
+            en `/v3/api-docs`. Ambos recursos están habilitados por defecto.
             """
     ),
     servers = {

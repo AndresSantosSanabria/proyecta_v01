@@ -30,7 +30,7 @@ public class ProjectStructureSupport {
         Fase fase = new Fase();
         fase.setNombre(String.format("F%02d", faseNumero));
         fase.setDescripcion(fDto.descripcion());
-        fase.setPonderacion(BigDecimal.valueOf(fDto.ponderacion()));
+        fase.setPonderacion(fDto.ponderacion());
         fase.setProyecto(proyecto);
 
         List<Hito> hitos = fDto.hitos().stream()
@@ -44,7 +44,7 @@ public class ProjectStructureSupport {
         Hito hito = new Hito();
         hito.setNombre(String.format("H%02d", hitoNumero));
         hito.setDescripcion(hDto.descripcion());
-        hito.setPonderacion(BigDecimal.valueOf(hDto.ponderacion()));
+        hito.setPonderacion(hDto.ponderacion());
         hito.setFase(fase);
 
         List<Entregable> entregables = hDto.entregables().stream()
@@ -59,7 +59,7 @@ public class ProjectStructureSupport {
         Entregable ent = new Entregable();
         ent.setNombre(String.format("E%02d", entNumero));
         ent.setDescripcion(eDto.descripcion());
-        ent.setPonderacion(BigDecimal.valueOf(eDto.ponderacion()));
+        ent.setPonderacion(eDto.ponderacion());
         ent.setFechaInicio(eDto.fechaInicio());
         ent.setFechaLimite(eDto.fechaLimite());
         ent.setRetroactivo(eDto.fechaLimite() != null && eDto.fechaLimite().isBefore(LocalDate.now(ZoneId.systemDefault())));
@@ -74,12 +74,12 @@ public class ProjectStructureSupport {
             return;
         }
 
-        int sumFases = 0;
+        BigDecimal sumFases = BigDecimal.ZERO;
         for (FaseDTO fase : fases) {
-            validarPonderacionElemento(fase.ponderacion(), "La ponderacion de la fase debe estar entre 1 y 100");
-            sumFases += fase.ponderacion();
+            validarPonderacionElemento(fase.ponderacion(), "La ponderacion de la fase debe estar entre 1 y 100 y tener maximo dos decimales");
+            sumFases = sumFases.add(fase.ponderacion());
         }
-        if (sumFases != 100) {
+        if (sumFases.compareTo(BigDecimal.valueOf(100)) != 0) {
             throw new BadRequestException("La suma de ponderaciones de las fases debe ser exactamente 100");
         }
 
@@ -88,8 +88,10 @@ public class ProjectStructureSupport {
         }
     }
 
-    private void validarPonderacionElemento(Integer ponderacion, String mensajeError) {
-        if (ponderacion == null || ponderacion < 1 || ponderacion > 100) {
+    private void validarPonderacionElemento(BigDecimal ponderacion, String mensajeError) {
+        if (ponderacion == null || ponderacion.compareTo(BigDecimal.ONE) < 0
+                || ponderacion.compareTo(BigDecimal.valueOf(100)) > 0
+                || ponderacion.stripTrailingZeros().scale() > 2) {
             throw new BadRequestException(mensajeError);
         }
     }
@@ -99,12 +101,12 @@ public class ProjectStructureSupport {
             throw new BadRequestException("Una fase debe tener al menos un hito");
         }
 
-        int sumHitos = 0;
+        BigDecimal sumHitos = BigDecimal.ZERO;
         for (HitoDTO hito : fase.hitos()) {
-            validarPonderacionElemento(hito.ponderacion(), "La ponderacion del hito debe estar entre 1 y 100");
-            sumHitos += hito.ponderacion();
+            validarPonderacionElemento(hito.ponderacion(), "La ponderacion del hito debe estar entre 1 y 100 y tener maximo dos decimales");
+            sumHitos = sumHitos.add(hito.ponderacion());
         }
-        if (sumHitos != 100) {
+        if (sumHitos.compareTo(BigDecimal.valueOf(100)) != 0) {
             throw new BadRequestException("La suma de ponderaciones de hitos en una fase debe ser exactamente 100");
         }
 
@@ -118,14 +120,14 @@ public class ProjectStructureSupport {
             throw new BadRequestException("Un hito debe tener al menos un entregable");
         }
 
-        int sumEntregables = 0;
+        BigDecimal sumEntregables = BigDecimal.ZERO;
         for (EntregableDTO entregable : hito.entregables()) {
-            validarPonderacionElemento(entregable.ponderacion(), "La ponderacion del entregable debe estar entre 1 y 100");
+            validarPonderacionElemento(entregable.ponderacion(), "La ponderacion del entregable debe estar entre 1 y 100 y tener maximo dos decimales");
             validarDescripcionEntregable(entregable);
             validarFechasEntregableNuevo(entregable);
-            sumEntregables += entregable.ponderacion();
+            sumEntregables = sumEntregables.add(entregable.ponderacion());
         }
-        if (sumEntregables != 100) {
+        if (sumEntregables.compareTo(BigDecimal.valueOf(100)) != 0) {
             throw new BadRequestException("La suma de ponderaciones de entregables en un hito debe ser exactamente 100");
         }
     }

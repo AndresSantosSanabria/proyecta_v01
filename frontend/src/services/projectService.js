@@ -167,6 +167,31 @@ const projectService = {
     return data;
   },
 
+  uploadCompletionDraftEvidence: async (id, fileKey, file) => {
+    const formData = new FormData();
+    formData.append('evidencia', file);
+    const { data } = await apiClient.post(
+      `/proyectos/${normalizeProjectId(id)}/completitud-borrador/evidencias/${encodeURIComponent(fileKey)}`,
+      formData,
+    );
+    return data;
+  },
+
+  downloadCompletionDraftEvidence: async (id, fileKey) => {
+    const { data } = await apiClient.get(
+      `/proyectos/${normalizeProjectId(id)}/completitud-borrador/evidencias/${encodeURIComponent(fileKey)}`,
+      { responseType: 'blob' },
+    );
+    return data;
+  },
+
+  deleteCompletionDraftEvidence: async (id, fileKey) => {
+    const { data } = await apiClient.delete(
+      `/proyectos/${normalizeProjectId(id)}/completitud-borrador/evidencias/${encodeURIComponent(fileKey)}`,
+    );
+    return data;
+  },
+
   /**
    * Marca una fase de completitud como completada.
    * @param {string} id - ID del proyecto

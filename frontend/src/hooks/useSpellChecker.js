@@ -21,8 +21,9 @@ function loadDictionary() {
       throw new Error('No se pudo cargar el diccionario ortografico.');
     }
 
-    const aff = new Uint8Array(await affRes.arrayBuffer());
-    const dic = new Uint8Array(await dicRes.arrayBuffer());
+    // nspell consume texto UTF-8; Uint8Array no implementa las operaciones
+    // de cadena que usa el parser del diccionario y dejaba el corrector inactivo.
+    const [aff, dic] = await Promise.all([affRes.text(), dicRes.text()]);
 
     const spell = nspell(aff, dic);
 

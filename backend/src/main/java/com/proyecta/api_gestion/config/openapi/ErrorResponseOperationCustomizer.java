@@ -220,18 +220,12 @@ public class ErrorResponseOperationCustomizer implements GlobalOperationComponen
     }
 
     private void putProblem(ApiResponses responses, String code, String description, String exampleJson) {
-        if (responses.containsKey(code)) {
-            return;
-        }
-        responses.put(code, jsonResponse(description, SCHEMA_PROBLEM, Map.of("Ejemplo", exampleJson)));
+        mergeJsonResponse(responses, code, description, SCHEMA_PROBLEM, Map.of("Ejemplo", exampleJson));
     }
 
     private void putUnauthorized(ApiResponses responses) {
-        if (responses.containsKey("401")) {
-            return;
-        }
-        responses.put("401", jsonResponse(DashboardSwaggerConstants.RESPONSE_401_DESC,
-                SCHEMA_UNAUTHORIZED, Map.of("401 Unauthorized", DashboardSwaggerConstants.EXAMPLE_401)));
+        mergeJsonResponse(responses, "401", DashboardSwaggerConstants.RESPONSE_401_DESC,
+                SCHEMA_UNAUTHORIZED, Map.of("401 Unauthorized", DashboardSwaggerConstants.EXAMPLE_401));
     }
 
     /**
@@ -239,41 +233,60 @@ public class ErrorResponseOperationCustomizer implements GlobalOperationComponen
      * válida, el handler puede devolver ProblemDetail. Se documenta con esquema libre.
      */
     private void putPublicNotFound(ApiResponses responses) {
-        if (responses.containsKey("404")) {
-            return;
-        }
         Map<String, String> examples = new LinkedHashMap<>();
         examples.put("Firma inválida o expirada", DashboardSwaggerConstants.EXAMPLE_404_PUBLIC);
         examples.put("Recurso inexistente", DashboardSwaggerConstants.EXAMPLE_404);
-        responses.put("404", jsonResponse(DashboardSwaggerConstants.RESPONSE_404_DESC, null, examples));
+        mergeJsonResponse(responses, "404", DashboardSwaggerConstants.RESPONSE_404_DESC, null, examples);
     }
 
     private void putMessageOnly(ApiResponses responses, String code, String description, String exampleJson) {
-        if (responses.containsKey(code)) {
-            return;
-        }
-        responses.put(code, jsonResponse(description, null, Map.of("Rate limit", exampleJson)));
+        mergeJsonResponse(responses, code, description, null, Map.of("Rate limit", exampleJson));
     }
 
     /**
-     * Construye una respuesta JSON. Si {@code schemaRef} es {@code null} usa un objeto
-     * libre (para cuerpos que no siguen el Problem Details).
+     * Completa una respuesta JSON estándar sin borrar anotaciones específicas de
+     * cada operación. Así una respuesta declarada manualmente también recibe su
+     * descripción, esquema y ejemplos cuando alguno de esos elementos falta.
      */
-    private ApiResponse jsonResponse(String description, String schemaRef, Map<String, String> examples) {
-        Schema<Object> schema = new Schema<>();
-        if (schemaRef != null) {
-            schema.set$ref(schemaRef);
-        } else {
-            schema.type("object");
+    private void mergeJsonResponse(
+            ApiResponses responses,
+            String code,
+            String description,
+            String schemaRef,
+            Map<String, String> examples) {
+        ApiResponse response = responses.computeIfAbsent(code, ignored -> new ApiResponse());
+        if (response.getDescription() == null || response.getDescription().isBlank()) {
+            response.setDescription(description);
         }
 
-        MediaType mediaType = new MediaType();
-        mediaType.setSchema(schema);
-        examples.forEach((name, json) -> mediaType.addExamples(name, new Example().value(json)));
+        Content content = response.getContent();
+        if (content == null) {
+            content = new Content();
+            response.setContent(content);
+        }
 
-        Content content = new Content();
-        content.addMediaType(MEDIA_JSON, mediaType);
+        MediaType mediaType = content.get(MEDIA_JSON);
+        if (mediaType == null) {
+            mediaType = new MediaType();
+            content.addMediaType(MEDIA_JSON, mediaType);
+        }
 
-        return new ApiResponse().description(description).content(content);
+        if (mediaType.getSchema() == null) {
+            Schema<Object> schema = new Schema<>();
+            if (schemaRef != null) {
+                schema.set$ref(schemaRef);
+            } else {
+                schema.type("object");
+            }
+            mediaType.setSchema(schema);
+        }
+
+        MediaType responseMediaType = mediaType;
+        examples.forEach((name, json) -> {
+            if (responseMediaType.getExamples() == null || !responseMediaType.getExamples().containsKey(name)) {
+                responseMediaType.addExamples(name, new Example().value(json));
+            }
+        });
+
     }
 }

@@ -1185,7 +1185,20 @@ const ProjectLifecycleGuard = () => {
         continue;
       }
       try {
-        await projectService.uploadEvidencia(projectId, match.id, file, hoy, () => {});
+        const stagedBlob = file?.staged
+          ? await projectService.downloadCompletionDraftEvidence(projectId, fileKey)
+          : null;
+        const uploadFile = stagedBlob
+          ? new File([stagedBlob], file.name || 'soporte-retroactivo.pdf', { type: 'application/pdf' })
+          : (file?.file || file);
+        await projectService.uploadEvidencia(projectId, match.id, uploadFile, hoy, () => {});
+        if (file?.staged) {
+          try {
+            await projectService.deleteCompletionDraftEvidence(projectId, fileKey);
+          } catch (cleanupError) {
+            console.warn(`No se pudo limpiar la evidencia temporal ${fileKey}:`, cleanupError);
+          }
+        }
       } catch (err) {
         const detail = err?.response?.data?.detail || err?.message || 'Error subiendo evidencia';
         errors.push(`Entregable ${match.id}: ${detail}`);
@@ -1194,6 +1207,7 @@ const ProjectLifecycleGuard = () => {
 
     if (errors.length > 0) {
       console.warn('Algunas evidencias retroactivas no se pudieron subir:', errors);
+      throw new Error(`No se pudo guardar el soporte de uno o más entregables. ${errors.join(' ')}`);
     }
   };
 
@@ -1225,6 +1239,7 @@ const ProjectLifecycleGuard = () => {
       });
     } catch (saveError) {
       console.error('No fue posible completar la informacion inicial:', saveError);
+      documents.onValidationErrors?.(saveError?.response?.data?.errors);
       const rawDetail = saveError?.response?.data?.detail
         || saveError?.response?.data?.message
         || saveError?.message

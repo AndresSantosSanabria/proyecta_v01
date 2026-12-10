@@ -15,7 +15,7 @@ public abstract class ProyectoNodoBase {
     @Column(length = 150)
     private String nombre;
 
-    @Column(length = 300)
+    @Column(columnDefinition = "TEXT")
     private String descripcion;
 
     @Column(nullable = false, precision = 5, scale = 2)

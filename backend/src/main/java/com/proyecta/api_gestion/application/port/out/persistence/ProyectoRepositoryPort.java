@@ -20,8 +20,6 @@ public interface ProyectoRepositoryPort {
 
     Optional<Proyecto> findById(String id);
 
-    boolean existsByNombreAndDependencia(String nombre, String dependencia);
-
     long countTotal();
 
     long countActivos();

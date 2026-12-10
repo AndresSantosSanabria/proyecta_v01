@@ -313,12 +313,12 @@ sequenceDiagram
 
 ## 7. Decisiones de Diseño (ADRs)
 
-### ADR-001: springdoc-openapi apagado por defecto (CWE-200)
+### ADR-001: documentación OpenAPI disponible por defecto
 
 - **Estado**: Aprobado
-- **Contexto**: Exponer Swagger UI en producción revela la superficie completa de la API a usuarios no autenticados (enumeración de rutas y endpoints olvidados).
-- **Decisión**: `springdoc.api-docs.enabled` y `springdoc.swagger-ui.enabled` son `false` por defecto; se habilitan solo en local con `SPRINGDOC_API_DOCS_ENABLED=true` y `SPRINGDOC_SWAGGER_UI_ENABLED=true`. `ErrorResponseOperationCustomizer` añade a cada operación los códigos de error reales (400/401/403/404/413/422/429/500).
-- **Consecuencias**: la documentación no está disponible en el entorno de despliegue; debe consultarse/regenerarse en desarrollo.
+- **Contexto**: el equipo requiere consultar el contrato HTTP completo desde el entorno QA.
+- **Decisión**: `springdoc.api-docs.enabled` y `springdoc.swagger-ui.enabled` son `true` por defecto. Se pueden deshabilitar explícitamente por entorno con `SPRINGDOC_API_DOCS_ENABLED=false` y `SPRINGDOC_SWAGGER_UI_ENABLED=false`. El frontend publica `/v3/api-docs` y `/swagger-ui/**` mediante proxy al backend. `ErrorResponseOperationCustomizer` completa las respuestas de error aplicables (400/401/403/404/413/422/429/500), conservando las anotaciones existentes y agregando esquema/ejemplos que falten.
+- **Consecuencias**: la definición de rutas y esquemas queda visible en QA. La visibilidad de la documentación no concede acceso a las operaciones, que mantienen JWT y controles de autorización.
 
 ### ADR-002: Historial Flyway consolidado en V1/V2, con cambios de esquema fuera de Flyway
 
@@ -399,13 +399,13 @@ sequenceDiagram
 | Persistencia | `spring-boot-starter-data-jpa` + Hibernate (`PostgreSQLDialect`, `ddl-auto=validate`)                  |
 | Base de datos| PostgreSQL (driver `org.postgresql`); migraciones declaradas compatibles con PostgreSQL 15+            |
 | Migraciones  | Flyway (`spring-boot-starter-flyway` + `flyway-database-postgresql`), esquema `proyecta_db`            |
-| API y docs   | `springdoc-openapi-starter-webmvc-ui` **3.0.3** (Swagger UI deshabilitado por defecto)                 |
+| API y docs   | `springdoc-openapi-starter-webmvc-ui` **3.0.3** (Swagger UI y OpenAPI habilitados por defecto)        |
 | Correo       | `spring-boot-starter-mail` (SMTP, TLSv1.2/1.3)                                                         |
 | Documentos   | Apache PDFBox 3.0.4, OpenHTMLtoPDF 1.1.37, Apache POI 5.3.0, JFreeChart 1.5.5                         |
 | Runtime      | Puerto `${SERVER_PORT:8082}`; frontend React en `http://localhost:5173`                                |
 | Build        | Maven (`mvnw.cmd`, `maven-compiler-plugin` 3.13.0)                                                     |
 
-> No hay `Dockerfile`, `docker-compose` ni workflows de CI/CD en este repositorio.
+> El repositorio incluye Dockerfile y docker-compose.yml. El flujo de CI/CD y el procedimiento de publicación del servidor se documentan por separado.
 
 ### 9.2 Variables de entorno (definidas en `application.properties`)
 
@@ -430,7 +430,7 @@ sequenceDiagram
 | `NOTIFICATIONS_DEADLINE_CRON`         | Aviso de entregables por vencer        | `0 0 8 * * *`                                              |
 | `NOTIFICATIONS_OVERDUE_CRON`          | Recordatorio de entregables vencidos   | `0 0 9 * * *`                                              |
 | `MAX_FILE_SIZE` / `MAX_REQUEST_SIZE`  | Límites multipart                      | `50MB` / `200MB`                                           |
-| `SPRINGDOC_API_DOCS_ENABLED` / `SPRINGDOC_SWAGGER_UI_ENABLED` | OpenAPI on/off       | `false` / `false`                                          |
+| `SPRINGDOC_API_DOCS_ENABLED` / `SPRINGDOC_SWAGGER_UI_ENABLED` | OpenAPI on/off       | `true` / `true` (se pueden desactivar explícitamente)      |
 | `APP_FRONTEND_URL_BASE`               | Enlaces del frontend en notificaciones | `http://localhost:5173`                                     |
 | `APP_PUBLIC_URL_BASE`                 | URL pública para enlaces HMAC          | `http://localhost:8082`                                     |
 | `TOMCAT_THREADS_MAX`                  | Hilos del contenedor                   | `20`                                                       |

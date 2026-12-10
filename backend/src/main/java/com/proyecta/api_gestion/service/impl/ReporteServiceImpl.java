@@ -390,6 +390,7 @@ public class ReporteServiceImpl implements ReporteService {
     @Transactional
     public byte[] generarReporteActualProyectoExcel(String proyectoId) {
         Proyecto proyecto = cargarProyecto(proyectoId);
+        inicializarJerarquiaProyecto(proyecto);
         LocalDate corte = LocalDate.now(ZoneId.systemDefault());
         ProyectoAvanceResponseDTO avance = progressMetricsService.construir(proyecto, corte);
 
@@ -409,25 +410,56 @@ public class ReporteServiceImpl implements ReporteService {
         }
     }
 
+    /** Fuerza la lectura de las relaciones diferidas que alimentan las hojas AVANCE e INFORME 1. */
+    private void inicializarJerarquiaProyecto(Proyecto proyecto) {
+        for (Fase fase : safeList(proyecto.getFases())) {
+            for (Hito hito : safeList(fase.getHitos())) {
+                safeList(hito.getEntregables()).size();
+            }
+        }
+    }
+
     private void poblarFichaProyecto(Sheet sheet, Proyecto proyecto) {
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 1), 2, safe(proyecto.getId()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 2), 2, safe(proyecto.getNombre()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 3), 2, safe(proyecto.getAlcanceDetallado()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 4), 2, proyecto.getPatrocinador() == null ? "" : safe(proyecto.getPatrocinador().getNombre()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 5), 2, "");
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 6), 2, safe(proyecto.getDependencia()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 7), 2, safe(resolveDirectorAsignado(proyecto)));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 8), 2, safe(proyecto.getCorreoDirector()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 9), 2, safe(proyecto.getObjetivoGeneral()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 10), 2, objetivosEspecificos(proyecto));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 11), 2, formatFecha(proyecto.getFechaInicio()));
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 12), 2, formatFecha(fechaFinProyecto(proyecto)));
-        ExcelSheetSupport.setCellNumber(ExcelSheetSupport.ensureRow(sheet, 13), 2, proyecto.getPresupuestoEstimado());
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 14), 2, Boolean.TRUE.equals(proyecto.getPeti()) ? "SI" : "NO");
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 15), 2, estrategiaPeti(proyecto));
+        setFichaText(sheet, 1, 2, safe(proyecto.getId()));
+        setFichaText(sheet, 2, 2, safe(proyecto.getNombre()));
+        setFichaText(sheet, 3, 2, safe(proyecto.getAlcanceDetallado()));
+        setFichaText(sheet, 4, 2, proyecto.getPatrocinador() == null ? "" : safe(proyecto.getPatrocinador().getNombre()));
+        // El modelo Patrocinador no almacena correo electrónico; indicar el motivo en la ficha.
+        setFichaText(sheet, 5, 2, "No disponible en la ficha del patrocinador");
+        setFichaText(sheet, 6, 2, safe(proyecto.getDependencia()));
+        setFichaText(sheet, 7, 2, safe(resolveDirectorAsignado(proyecto)));
+        setFichaText(sheet, 8, 2, safe(proyecto.getCorreoDirector()));
+        setFichaText(sheet, 9, 2, safe(proyecto.getObjetivoGeneral()));
+        setFichaText(sheet, 10, 2, objetivosEspecificos(proyecto));
+        setFichaText(sheet, 11, 2, formatFecha(proyecto.getFechaInicio()));
+        setFichaText(sheet, 12, 2, formatFecha(fechaFinProyecto(proyecto)));
+        setFichaNumber(sheet, 13, 2, proyecto.getPresupuestoEstimado());
+        setFichaText(sheet, 14, 2, Boolean.TRUE.equals(proyecto.getPeti()) ? "SI" : "NO");
+        setFichaText(sheet, 15, 2, estrategiaPeti(proyecto));
         boolean esTransformacion = proyecto.getEstrategiaPetiConfig() != null
                 && "TRANSFORMACION_DIGITAL".equalsIgnoreCase(proyecto.getEstrategiaPetiConfig().getCodigo());
-        ExcelSheetSupport.setCellText(ExcelSheetSupport.ensureRow(sheet, 16), 2, esTransformacion ? "SI" : "NO");
+        setFichaText(sheet, 16, 2, esTransformacion ? "SI" : "NO");
+    }
+
+    /** Reemplaza la celda original de la plantilla conservando el formato, pero no su valor inline previo. */
+    private Cell reemplazarCeldaFicha(Sheet sheet, int rowIndex, int columnIndex, CellType type) {
+        Row row = ExcelSheetSupport.ensureRow(sheet, rowIndex);
+        Cell previous = row.getCell(columnIndex);
+        CellStyle style = previous != null ? previous.getCellStyle() : null;
+        if (previous != null) row.removeCell(previous);
+        Cell cell = row.createCell(columnIndex, type);
+        if (style != null) cell.setCellStyle(style);
+        return cell;
+    }
+
+    private void setFichaText(Sheet sheet, int rowIndex, int columnIndex, String value) {
+        reemplazarCeldaFicha(sheet, rowIndex, columnIndex, CellType.STRING)
+                .setCellValue(value == null ? "" : value);
+    }
+
+    private void setFichaNumber(Sheet sheet, int rowIndex, int columnIndex, Number value) {
+        Cell cell = reemplazarCeldaFicha(sheet, rowIndex, columnIndex, CellType.NUMERIC);
+        if (value != null) cell.setCellValue(value.doubleValue());
     }
 
     private Map<String, Map<Integer, Integer>> poblarSeguimientoProyecto(Sheet sheet, Proyecto proyecto, ProyectoAvanceResponseDTO avance, LocalDate corte) {

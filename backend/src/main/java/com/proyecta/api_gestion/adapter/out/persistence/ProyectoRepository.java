@@ -40,8 +40,6 @@ public interface ProyectoRepository extends JpaRepository<Proyecto, String>, Jpa
 
     Page<Proyecto> findAll(Specification<Proyecto> spec, Pageable pageable);
 
-    boolean existsByNombreAndDependencia(String nombre, String dependencia);
-
     @Query("SELECT COUNT(p) FROM Proyecto p WHERE p.estadoConfig.codigo != 'PENDIENTE_COMPLETAR'")
     long countTotal();
 

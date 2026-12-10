@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { X, Upload, FileText, AlertCircle } from 'lucide-react';
 import './RetroactiveFileUploadModal.css';
 
-const MAX_SIZE_MB = 20;
+const MAX_SIZE_MB = 40;
 const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
 
 const RetroactiveFileUploadModal = ({ open, entregableNombre, onConfirm, onClose }) => {

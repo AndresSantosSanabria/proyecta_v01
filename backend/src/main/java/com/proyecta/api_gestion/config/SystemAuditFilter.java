@@ -147,6 +147,9 @@ private String captureRequestBody(HttpServletRequest request) {
 
     private String captureResponseBody(org.springframework.web.util.ContentCachingResponseWrapper response) {
         try {
+            if (!esContenidoTexto(response.getContentType())) {
+                return null;
+            }
             byte[] body = response.getContentAsByteArray();
             if (body.length > 0) {
                 String bodyStr = new String(body, StandardCharsets.UTF_8);
@@ -290,7 +293,9 @@ private String buildDetalle(HttpServletRequest request, int codigoEstado) {
 
     private String sanitizar(String value) {
         if (value == null) return null;
-        String result = value;
+        // PostgreSQL text columns do not accept NUL bytes. Keep a visible escaped
+        // marker in the audit record instead of letting audit persistence fail.
+        String result = value.replace("\u0000", "\\u0000");
         for (String field : SENSITIVE_FIELDS) {
             String quoted = Pattern.quote(field);
             // Query string: field=value&...
@@ -308,6 +313,16 @@ private String buildDetalle(HttpServletRequest request, int codigoEstado) {
                     "$1***REDACTED***$2");
         }
         return result.length() > 4000 ? result.substring(0, 4000) + "...[truncado]" : result;
+    }
+
+    private boolean esContenidoTexto(String contentType) {
+        if (contentType == null) return false;
+        String tipo = contentType.toLowerCase(java.util.Locale.ROOT);
+        return tipo.startsWith("text/")
+                || tipo.contains("json")
+                || tipo.contains("xml")
+                || tipo.contains("javascript")
+                || tipo.contains("x-www-form-urlencoded");
     }
 
     private String resolveUsername(Authentication authentication) {

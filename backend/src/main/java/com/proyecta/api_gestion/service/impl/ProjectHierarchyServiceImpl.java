@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -57,7 +58,6 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
 
     private static final String DIAS_POR_VENCER_PARAM = "dias_por_vencer";
     private static final int DIAS_POR_VENCER_DEFAULT = 7;
-    private static final double EPSILON_PONDERACION = 0.01;
     private static final long MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L;
     private static final String CAMBIOS_FECHA_SUBDIR = "cambios-fecha";
     private static final String FASE_NO_ENCONTRADA = "Fase no encontrada";
@@ -112,7 +112,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         int faseCount = faseRepositoryPort.findByProyectoId(proyectoId).size() + 1;
         fase.setNombre(String.format("F%02d", faseCount));
         fase.setDescripcion(dto.descripcion());
-        fase.setPonderacion(java.math.BigDecimal.valueOf(dto.ponderacion()));
+        fase.setPonderacion(dto.ponderacion());
         fase.setProyecto(proyecto);
         Fase guardada = faseRepositoryPort.save(fase);
         for (com.proyecta.api_gestion.dto.proyecto.HitoDTO hitoDto : dto.hitos()) {
@@ -133,10 +133,10 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         if (fase.getProyecto().esEstadoTerminal()) {
             throw new ForbiddenException("No se puede modificar la estructura de un proyecto cerrado.");
         }
-        validarPonderacion(dto.ponderacion(), "La ponderacion de la fase debe estar entre 1 y 100.");
+        validarPonderacion(dto.ponderacion(), "La ponderacion de la fase debe estar entre 1 y 100 y tener maximo dos decimales.");
         validarPonderacionAlEditarFase(proyectoId, fase, dto.ponderacion());
         fase.setDescripcion(dto.descripcion());
-        fase.setPonderacion(java.math.BigDecimal.valueOf(dto.ponderacion()));
+        fase.setPonderacion(dto.ponderacion());
         Fase actualizada = faseRepositoryPort.save(fase);
         avanceCalculatorService.calcularYActualizarAvanceProyecto(proyectoId);
         notificarEstructura(fase.getProyecto(), actorUsername, "FASE_EDITADA", actualizada.getNombre(), null, null);
@@ -181,10 +181,10 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         if (hito.getFase().getProyecto().esEstadoTerminal()) {
             throw new ForbiddenException("No se puede modificar la estructura de un proyecto cerrado.");
         }
-        validarPonderacion(dto.ponderacion(), "La ponderacion del hito debe estar entre 1 y 100.");
+        validarPonderacion(dto.ponderacion(), "La ponderacion del hito debe estar entre 1 y 100 y tener maximo dos decimales.");
         validarPonderacionAlEditarHito(faseId, hito, dto.ponderacion());
         hito.setDescripcion(dto.descripcion());
-        hito.setPonderacion(java.math.BigDecimal.valueOf(dto.ponderacion()));
+        hito.setPonderacion(dto.ponderacion());
         Hito actualizado = hitoRepositoryPort.save(hito);
         avanceCalculatorService.calcularYActualizarAvanceFase(hito.getFase().getId());
         notificarEstructura(hito.getFase().getProyecto(), actorUsername, "HITO_EDITADO", hito.getFase().getNombre(), actualizado.getNombre(), null);
@@ -217,7 +217,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         Entregable entregable = new Entregable();
         int eCount = entregableRepositoryPort.findByProyectoId(hito.getFase().getProyecto().getId()).size() + 1;
         entregable.setNombre(String.format("E%02d", eCount));
-        entregable.setPonderacion(java.math.BigDecimal.valueOf(dto.ponderacion()));
+        entregable.setPonderacion(dto.ponderacion());
         entregable.setFechaInicio(dto.fechaInicio());
         entregable.setFechaLimite(dto.fechaLimite());
         entregable.setDescripcion(dto.descripcion());
@@ -240,7 +240,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         if (entregable.getHito().getFase().getProyecto().esEstadoTerminal()) {
             throw new ForbiddenException("No se puede modificar la estructura de un proyecto cerrado.");
         }
-        validarPonderacion(dto.ponderacion(), "La ponderacion del entregable debe estar entre 1 y 100.");
+        validarPonderacion(dto.ponderacion(), "La ponderacion del entregable debe estar entre 1 y 100 y tener maximo dos decimales.");
         if (dto.fechaInicio() != null && !dto.fechaInicio().equals(entregable.getFechaInicio())) {
             throw new BadRequestException("La fecha de inicio de un entregable existente no se puede editar.");
         }
@@ -248,7 +248,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
             throw new BadRequestException("La fecha limite de un entregable existente no se puede editar.");
         }
         validarPonderacionAlEditarEntregable(entregable, dto.ponderacion());
-        entregable.setPonderacion(java.math.BigDecimal.valueOf(dto.ponderacion()));
+        entregable.setPonderacion(dto.ponderacion());
         Entregable actualizado = entregableRepositoryPort.save(entregable);
         avanceCalculatorService.calcularYActualizarAvanceHito(entregable.getHito().getId());
         notificarEstructura(entregable.getHito().getFase().getProyecto(), actorUsername, "ENTREGABLE_EDITADO", entregable.getHito().getFase().getNombre(), entregable.getHito().getNombre(), actualizado.getNombre());
@@ -265,7 +265,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
     }
 
     private void validarFaseConHitos(com.proyecta.api_gestion.dto.proyecto.FaseDTO dto) {
-        validarPonderacion(dto.ponderacion(), "La ponderacion de la fase debe estar entre 1 y 100.");
+        validarPonderacion(dto.ponderacion(), "La ponderacion de la fase debe estar entre 1 y 100 y tener maximo dos decimales.");
         if (dto.hitos() == null || dto.hitos().isEmpty()) {
             throw new BadRequestException("Una fase debe crearse con al menos un hito.");
         }
@@ -276,7 +276,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
     }
 
     private void validarHitoConEntregables(com.proyecta.api_gestion.dto.proyecto.HitoDTO dto) {
-        validarPonderacion(dto.ponderacion(), "La ponderacion del hito debe estar entre 1 y 100.");
+        validarPonderacion(dto.ponderacion(), "La ponderacion del hito debe estar entre 1 y 100 y tener maximo dos decimales.");
         if (dto.entregables() == null || dto.entregables().isEmpty()) {
             throw new BadRequestException("Un hito debe crearse con al menos un entregable.");
         }
@@ -287,7 +287,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
     }
 
     private void validarEntregableNuevo(com.proyecta.api_gestion.dto.proyecto.EntregableDTO dto) {
-        validarPonderacion(dto.ponderacion(), "La ponderacion del entregable debe estar entre 1 y 100.");
+        validarPonderacion(dto.ponderacion(), "La ponderacion del entregable debe estar entre 1 y 100 y tener maximo dos decimales.");
         validarDescripcionEntregable(dto.descripcion());
         validarFechasNuevo(dto);
         validarArchivoRetroactivo(dto);
@@ -297,9 +297,15 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         if (descripcion == null || descripcion.isBlank()) {
             throw new BadRequestException("La descripcion del entregable es obligatoria.");
         }
+        if (descripcion.length() > 10_000) {
+            throw new BadRequestException("La descripcion del entregable no puede superar 10.000 caracteres.");
+        }
     }
 
     private void validarArchivoRetroactivo(com.proyecta.api_gestion.dto.proyecto.EntregableDTO dto) {
+        if (dto.archivoPdf() != null && dto.archivoPdf().length() > 300) {
+            throw new BadRequestException("El nombre o ruta del archivo del entregable no puede superar 300 caracteres.");
+        }
         java.time.LocalDate hoy = java.time.LocalDate.now(ZoneId.systemDefault());
         if (dto.fechaLimite() != null && dto.fechaLimite().isBefore(hoy)
                 && (dto.archivoPdf() == null || dto.archivoPdf().isBlank())) {
@@ -321,89 +327,93 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         }
     }
 
-    private void validarPonderacion(Integer value, String message) {
-        if (value == null || value < 1 || value > 100) {
+    private void validarPonderacion(BigDecimal value, String message) {
+        if (value == null || value.compareTo(BigDecimal.ONE) < 0
+                || value.compareTo(BigDecimal.valueOf(100)) > 0
+                || value.stripTrailingZeros().scale() > 2) {
             throw new BadRequestException(message);
         }
     }
 
     private void validarSumaHitosExacta(List<com.proyecta.api_gestion.dto.proyecto.HitoDTO> hitos, String message) {
-        int total = hitos.stream().mapToInt(com.proyecta.api_gestion.dto.proyecto.HitoDTO::ponderacion).sum();
-        if (Math.abs(total - 100) > EPSILON_PONDERACION) {
+        BigDecimal total = hitos.stream().map(com.proyecta.api_gestion.dto.proyecto.HitoDTO::ponderacion)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.compareTo(BigDecimal.valueOf(100)) != 0) {
             throw new BadRequestException(message);
         }
     }
 
     private void validarSumaEntregablesExacta(List<com.proyecta.api_gestion.dto.proyecto.EntregableDTO> entregables, String message) {
-        int total = entregables.stream().mapToInt(com.proyecta.api_gestion.dto.proyecto.EntregableDTO::ponderacion).sum();
-        if (Math.abs(total - 100) > EPSILON_PONDERACION) {
+        BigDecimal total = entregables.stream().map(com.proyecta.api_gestion.dto.proyecto.EntregableDTO::ponderacion)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.compareTo(BigDecimal.valueOf(100)) != 0) {
             throw new BadRequestException(message);
         }
     }
 
-    private void validarPonderacionAlAgregarFase(String proyectoId, Integer ponderacion) {
-        double total = faseRepositoryPort.findByProyectoId(proyectoId).stream()
-                .mapToDouble(fase -> toDouble(fase.getPonderacion()))
-                .sum() + ponderacion;
+    private void validarPonderacionAlAgregarFase(String proyectoId, BigDecimal ponderacion) {
+        BigDecimal total = faseRepositoryPort.findByProyectoId(proyectoId).stream()
+                .map(fase -> toDecimal(fase.getPonderacion()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).add(ponderacion);
         validarNoSupera100(total, "La suma de fases del proyecto no puede superar 100%.");
     }
 
-    private void validarPonderacionAlEditarFase(String proyectoId, Fase fase, Integer nuevaPonderacion) {
-        double actual = toDouble(fase.getPonderacion());
-        if (nuevaPonderacion <= actual) return;
+    private void validarPonderacionAlEditarFase(String proyectoId, Fase fase, BigDecimal nuevaPonderacion) {
+        BigDecimal actual = toDecimal(fase.getPonderacion());
+        if (nuevaPonderacion.compareTo(actual) <= 0) return;
 
-        double total = faseRepositoryPort.findByProyectoId(proyectoId).stream()
+        BigDecimal total = faseRepositoryPort.findByProyectoId(proyectoId).stream()
                 .filter(item -> !item.getId().equals(fase.getId()))
-                .mapToDouble(item -> toDouble(item.getPonderacion()))
-                .sum() + nuevaPonderacion;
+                .map(item -> toDecimal(item.getPonderacion()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).add(nuevaPonderacion);
         validarNoSupera100(total, "La suma de fases del proyecto no puede superar 100%.");
     }
 
-    private void validarPonderacionAlAgregarHito(Integer faseId, Integer ponderacion) {
-        double total = hitoRepositoryPort.findByFaseId(faseId).stream()
-                .mapToDouble(hito -> toDouble(hito.getPonderacion()))
-                .sum() + ponderacion;
+    private void validarPonderacionAlAgregarHito(Integer faseId, BigDecimal ponderacion) {
+        BigDecimal total = hitoRepositoryPort.findByFaseId(faseId).stream()
+                .map(hito -> toDecimal(hito.getPonderacion()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).add(ponderacion);
         validarNoSupera100(total, "La suma de hitos de una fase no puede superar 100%.");
     }
 
-    private void validarPonderacionAlEditarHito(Integer faseId, Hito hito, Integer nuevaPonderacion) {
-        double actual = toDouble(hito.getPonderacion());
-        if (nuevaPonderacion <= actual) return;
+    private void validarPonderacionAlEditarHito(Integer faseId, Hito hito, BigDecimal nuevaPonderacion) {
+        BigDecimal actual = toDecimal(hito.getPonderacion());
+        if (nuevaPonderacion.compareTo(actual) <= 0) return;
 
-        double total = hitoRepositoryPort.findByFaseId(faseId).stream()
+        BigDecimal total = hitoRepositoryPort.findByFaseId(faseId).stream()
                 .filter(item -> !item.getId().equals(hito.getId()))
-                .mapToDouble(item -> toDouble(item.getPonderacion()))
-                .sum() + nuevaPonderacion;
+                .map(item -> toDecimal(item.getPonderacion()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).add(nuevaPonderacion);
         validarNoSupera100(total, "La suma de hitos de una fase no puede superar 100%.");
     }
 
-    private void validarPonderacionAlAgregarEntregable(Integer hitoId, Integer ponderacion) {
-        double total = entregableRepositoryPort.findByHitoId(hitoId).stream()
-                .mapToDouble(entregable -> toDouble(entregable.getPonderacion()))
-                .sum() + ponderacion;
+    private void validarPonderacionAlAgregarEntregable(Integer hitoId, BigDecimal ponderacion) {
+        BigDecimal total = entregableRepositoryPort.findByHitoId(hitoId).stream()
+                .map(entregable -> toDecimal(entregable.getPonderacion()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).add(ponderacion);
         validarNoSupera100(total, "La suma de entregables de un hito no puede superar 100%.");
     }
 
-    private void validarPonderacionAlEditarEntregable(Entregable entregable, Integer nuevaPonderacion) {
-        double actual = toDouble(entregable.getPonderacion());
-        if (nuevaPonderacion <= actual) return;
+    private void validarPonderacionAlEditarEntregable(Entregable entregable, BigDecimal nuevaPonderacion) {
+        BigDecimal actual = toDecimal(entregable.getPonderacion());
+        if (nuevaPonderacion.compareTo(actual) <= 0) return;
 
         Integer hitoId = entregable.getHito().getId();
-        double total = entregableRepositoryPort.findByHitoId(hitoId).stream()
+        BigDecimal total = entregableRepositoryPort.findByHitoId(hitoId).stream()
                 .filter(item -> !item.getId().equals(entregable.getId()))
-                .mapToDouble(item -> toDouble(item.getPonderacion()))
-                .sum() + nuevaPonderacion;
+                .map(item -> toDecimal(item.getPonderacion()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).add(nuevaPonderacion);
         validarNoSupera100(total, "La suma de entregables de un hito no puede superar 100%.");
     }
 
-    private void validarNoSupera100(double total, String message) {
-        if (total - 100 > EPSILON_PONDERACION) {
+    private void validarNoSupera100(BigDecimal total, String message) {
+        if (total.compareTo(BigDecimal.valueOf(100)) > 0) {
             throw new BadRequestException(message);
         }
     }
 
-    private double toDouble(java.math.BigDecimal value) {
-        return value == null ? 0 : value.doubleValue();
+    private BigDecimal toDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private Hito crearHitoConEntregables(Fase fase, com.proyecta.api_gestion.dto.proyecto.HitoDTO dto) {
@@ -413,7 +423,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
         int hitoCount = hitoRepositoryPort.findByProyectoId(proyectoId).size() + 1;
         hito.setNombre(String.format("H%02d", hitoCount));
         hito.setDescripcion(dto.descripcion());
-        hito.setPonderacion(java.math.BigDecimal.valueOf(dto.ponderacion()));
+        hito.setPonderacion(dto.ponderacion());
         hito.setFase(fase);
         hito = hitoRepositoryPort.save(hito);
 
@@ -421,7 +431,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
             int eCount = entregableRepositoryPort.findByHitoId(hito.getId()).size() + 1;
             Entregable e = new Entregable();
             e.setNombre(String.format("E%02d", eCount));
-            e.setPonderacion(java.math.BigDecimal.valueOf(entregableDto.ponderacion()));
+            e.setPonderacion(entregableDto.ponderacion());
             e.setFechaInicio(entregableDto.fechaInicio());
             e.setFechaLimite(entregableDto.fechaLimite());
             e.setDescripcion(entregableDto.descripcion());

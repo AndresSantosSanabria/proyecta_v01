@@ -133,8 +133,8 @@ public class RiesgoExcelExporter {
         return new RiskRow(
                 String.valueOf(numero),
                 normalize(riesgo.getDescripcion(), "Sin descripci\u00f3n"),
-                riesgo.getProbabilidad() == null ? "" : riesgo.getProbabilidad().name(),
-                riesgo.getImpacto() == null ? "" : riesgo.getImpacto().name(),
+                numericScale(riesgo.getProbabilidad()),
+                numericScale(riesgo.getImpacto()),
                 String.valueOf(score(riesgo.getProbabilidad(), riesgo.getImpacto())),
                 riesgo.getNivel() == null ? "" : riesgo.getNivel().name(),
                 normalize(riesgo.getTratamiento() != null ? riesgo.getTratamiento() : riesgo.getAccionesMitigacion(), ""),
@@ -151,8 +151,8 @@ public class RiesgoExcelExporter {
         CellStyle levelStyle = row.getCell(5) != null ? row.getCell(5).getCellStyle() : null;
         setText(row, 0, data.nro());
         setText(row, 1, data.descripcion());
-        setText(row, 2, data.probabilidad());
-        setText(row, 3, data.impacto());
+        setNumber(row, 2, data.probabilidad());
+        setNumber(row, 3, data.impacto());
         setText(row, 4, data.calificacion());
         setLevel(row, 5, data.nivel(), levelStyle, workbook);
         setText(row, 6, data.mitigar());
@@ -165,6 +165,15 @@ public class RiesgoExcelExporter {
 
     private void setText(Row row, int col, String value) {
         cell(row, col).setCellValue(value == null ? "" : value);
+    }
+
+    private void setNumber(Row row, int col, Integer value) {
+        Cell cell = cell(row, col);
+        if (value == null) {
+            cell.setBlank();
+            return;
+        }
+        cell.setCellValue(value.doubleValue());
     }
 
     private void setDate(Row row, int col, LocalDate value) {
@@ -248,23 +257,21 @@ public class RiesgoExcelExporter {
     }
 
     private int score(Object probabilidad, Object impacto) {
-        int p = switch (String.valueOf(probabilidad)) {
+        Integer p = numericScale(probabilidad);
+        Integer i = numericScale(impacto);
+        return (p == null ? 0 : p) + (i == null ? 0 : i);
+    }
+
+    private Integer numericScale(Object value) {
+        if (value == null) return null;
+        return switch (String.valueOf(value)) {
             case "UNO" -> 1;
             case "DOS" -> 2;
             case "TRES" -> 3;
             case "CUATRO" -> 4;
             case "CINCO" -> 5;
-            default -> 0;
+            default -> null;
         };
-        int i = switch (String.valueOf(impacto)) {
-            case "UNO" -> 1;
-            case "DOS" -> 2;
-            case "TRES" -> 3;
-            case "CUATRO" -> 4;
-            case "CINCO" -> 5;
-            default -> 0;
-        };
-        return p + i;
     }
 
     private record EvidenciaInfo(String label, String url, String comentario) {}
@@ -272,8 +279,8 @@ public class RiesgoExcelExporter {
     private record RiskRow(
             String nro,
             String descripcion,
-            String probabilidad,
-            String impacto,
+            Integer probabilidad,
+            Integer impacto,
             String calificacion,
             String nivel,
             String mitigar,

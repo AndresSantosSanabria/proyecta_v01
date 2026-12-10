@@ -1303,9 +1303,7 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
   ]);
 
   const avanceTotal = toNumber(progressData.progresoEjecutado ?? progressData.avanceTotal ?? 0);
-  const corte = progressData.corte
-    ? new Date(progressData.corte).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' })
-    : new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota' });
+  const corte = formatDate(progressData.corte) || formatDate(new Date());
   const dependencia = excelSummary?.dependencia || progressData.dependencia || '--';
   const entregablesProgramados = toNumber(
     progressData.entregablesProgramadosAlCorte

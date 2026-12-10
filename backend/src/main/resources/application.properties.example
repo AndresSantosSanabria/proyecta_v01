@@ -53,10 +53,12 @@ server.servlet.encoding.charset=UTF-8
 server.servlet.encoding.enabled=true
 server.servlet.encoding.force=true
 
-# Swagger UI / OpenAPI (CWE-200): apagado por defecto; habilitar solo en local/dev
-# con SPRINGDOC_API_DOCS_ENABLED=true y SPRINGDOC_SWAGGER_UI_ENABLED=true.
-springdoc.api-docs.enabled=${SPRINGDOC_API_DOCS_ENABLED:false}
-springdoc.swagger-ui.enabled=${SPRINGDOC_SWAGGER_UI_ENABLED:false}
+# Swagger UI / OpenAPI: disponible por defecto en los entornos desplegados.
+# La seguridad de Spring permite estos recursos de documentación y el proxy del
+# frontend publica /v3/api-docs y /swagger-ui/** hacia el backend.
+# Se puede desactivar explícitamente por política del entorno con valor false.
+springdoc.api-docs.enabled=${SPRINGDOC_API_DOCS_ENABLED:true}
+springdoc.swagger-ui.enabled=${SPRINGDOC_SWAGGER_UI_ENABLED:true}
 springdoc.swagger-ui.path=/swagger-ui.html
 
 # Dashboard Config

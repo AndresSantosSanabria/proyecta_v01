@@ -291,6 +291,11 @@
   padding-top: 2px;
 }
 
+.project-onboarding__step-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .project-onboarding__footer > span {
   width: 1px;
   height: 1px;
@@ -1166,6 +1171,14 @@
   .project-onboarding__footer {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .project-onboarding__step-actions {
+    width: 100%;
+  }
+
+  .project-onboarding__step-actions .btn-ghost {
+    flex: 1;
   }
 
   .project-onboarding__footer .compact-toolbar,

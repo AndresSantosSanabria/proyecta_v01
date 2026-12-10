@@ -5,7 +5,10 @@ import SpellCheckerInput from '../../../common/SpellCheckerInput';
 import HierarchySidebar from '../../../common/HierarchySidebar';
 import './Paso3FasesHitosEntregables.css';
 
-const sumPonderacion = (items) => items.reduce((s, i) => s + (Number.parseFloat(i.ponderacion) || 0), 0);
+const sumPonderacion = (items) => items.reduce(
+  (sum, item) => sum + (Number.parseFloat(String(item.ponderacion ?? '').replace(',', '.')) || 0),
+  0,
+);
 const hasPersistentId = (item) => Boolean(item?.id || item?.faseId || item?.hitoId || item?.entregableId);
 
 const getRemainingWeight = (items) => {
@@ -59,7 +62,7 @@ const normalizeHierarchyNames = (fases = []) => {
 };
 
 const PesoIndicator = ({ actual }) => {
-  const ok = Math.abs(actual - 100) < 0.01;
+  const ok = Math.round(actual * 100) === 10_000;
   return (
     <span className={`peso-indicator ${ok ? 'peso-ok' : 'peso-error'}`}>
       {ok ? <CheckCircle size={14} /> : <AlertTriangle size={14} />}
@@ -304,13 +307,15 @@ const Paso3FasesHitosEntregables = ({
               <label className="form-label" htmlFor={`p3-fase-desc-${fIndex}`}>Descripcion</label>
               <SpellCheckerInput
                 id={`p3-fase-desc-${fIndex}`}
-                className={`form-input ${faseDescriptionLocked ? 'form-input-muted' : ''}`}
+                className={`form-input ${faseDescriptionLocked ? 'form-input-muted' : ''} ${errors[`fase_${fIndex}_descripcion`] ? 'input-error' : ''}`}
                 value={fase.descripcion || ''}
                 onChange={faseDescriptionLocked ? undefined : (e) => updateFase(fIndex, 'descripcion', e.target.value)}
                 placeholder="Descripcion opcional de la fase"
                 readOnly={faseDescriptionLocked}
                 aria-readonly={faseDescriptionLocked}
               />
+              <span className="field-help">{(fase.descripcion || '').length}/400 caracteres</span>
+              {errors[`fase_${fIndex}_descripcion`] && <span className="error-text">{errors[`fase_${fIndex}_descripcion`]}</span>}
               {faseDescriptionLocked && (
                 <span className="field-help">La descripcion de fases existentes no se puede editar.</span>
               )}
@@ -362,13 +367,15 @@ const Paso3FasesHitosEntregables = ({
                     <label className="form-label" htmlFor={`p3-hito-desc-${fIndex}-${hIndex}`}>Descripcion</label>
                     <SpellCheckerInput
                       id={`p3-hito-desc-${fIndex}-${hIndex}`}
-                      className={`form-input ${hitoDescriptionLocked ? 'form-input-muted' : ''}`}
+                      className={`form-input ${hitoDescriptionLocked ? 'form-input-muted' : ''} ${errors[`hito_${fIndex}_${hIndex}_descripcion`] ? 'input-error' : ''}`}
                       value={hito.descripcion || ''}
                       onChange={hitoDescriptionLocked ? undefined : (e) => updateHito(fIndex, hIndex, 'descripcion', e.target.value)}
                       placeholder="Descripcion opcional del hito"
                       readOnly={hitoDescriptionLocked}
                       aria-readonly={hitoDescriptionLocked}
                     />
+                    <span className="field-help">{(hito.descripcion || '').length}/400 caracteres</span>
+                    {errors[`hito_${fIndex}_${hIndex}_descripcion`] && <span className="error-text">{errors[`hito_${fIndex}_${hIndex}_descripcion`]}</span>}
                     {hitoDescriptionLocked && (
                       <span className="field-help">La descripcion de hitos existentes no se puede editar.</span>
                     )}
@@ -499,6 +506,7 @@ const Paso3FasesHitosEntregables = ({
                               aria-readonly={entregableDescriptionLocked}
                               aria-required="true"
                             />
+                            <span className="field-help">{(ent.descripcion || '').length}/400 caracteres</span>
                             {errors[`ent_${fIndex}_${hIndex}_${eIndex}_descripcion`] && (
                               <span className="error-text">{errors[`ent_${fIndex}_${hIndex}_${eIndex}_descripcion`]}</span>
                             )}

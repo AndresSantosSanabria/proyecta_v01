@@ -148,19 +148,16 @@ Authorization: Bearer <jwt_token>
 
 ### Swagger UI / OpenAPI
 
-- `springdoc-openapi` está **apagado por defecto por seguridad (CWE-200)**. Para consultarlo en local hay que arrancar con:
+- `springdoc-openapi` y Swagger UI están **habilitados por defecto**. Se pueden desactivar explícitamente por política de un entorno con `SPRINGDOC_API_DOCS_ENABLED=false` y/o `SPRINGDOC_SWAGGER_UI_ENABLED=false`.
 
-```
-SPRINGDOC_API_DOCS_ENABLED=true
-SPRINGDOC_SWAGGER_UI_ENABLED=true
-```
-
-- Rutas: `/swagger-ui.html` (Swagger UI) y `/v3/api-docs` (documento OpenAPI).
-- `ErrorResponseOperationCustomizer` añade a cada operación los códigos de error reales (ver siguiente sección).
+- Rutas backend: `/swagger-ui.html` (Swagger UI) y `/v3/api-docs` (especificación JSON OpenAPI).
+- En el sitio público se publican en `https://proyectaqa.cundinamarca.gov.co/swagger-ui.html` y `https://proyectaqa.cundinamarca.gov.co/v3/api-docs`; requieren la versión del frontend que proxifica esas rutas hacia el backend.
+- Las páginas de documentación son públicas; las operaciones de negocio conservan autenticación JWT y autorización por permisos.
+- `ErrorResponseOperationCustomizer` completa las respuestas de error de cada operación con esquemas y ejemplos del comportamiento real. Conserva descripciones, esquemas y ejemplos específicos ya declarados; incorpora los elementos que falten.
 
 ### Códigos de Respuesta HTTP Globales (Swagger / OpenAPI)
 
-El proyecto utiliza `springdoc-openapi` junto con un `ErrorResponseOperationCustomizer` para enriquecer y estandarizar automáticamente la documentación de los 172 endpoints.
+El proyecto utiliza `springdoc-openapi` junto con un `ErrorResponseOperationCustomizer` para enriquecer y estandarizar automáticamente la documentación de los endpoints. Springdoc deriva las respuestas exitosas de los tipos de retorno y el personalizador agrega los errores aplicables a cada operación.
 
 Todos los endpoints enumerados en este documento responden con los siguientes códigos HTTP (documentados globalmente en Swagger UI):
 

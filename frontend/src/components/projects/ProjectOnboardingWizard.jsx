@@ -54,7 +54,19 @@ const initialForm = (project) => ({
   planComunicacionesPdf: null,
 });
 
-const sumPonderacion = (items = []) => items.reduce((sum, item) => sum + (parseFloat(item?.ponderacion) || 0), 0);
+const parsePonderacion = (value) => Number.parseFloat(String(value ?? '').replace(',', '.')) || 0;
+const sumPonderacionCentimos = (items = []) => items.reduce(
+  (sum, item) => sum + Math.round(parsePonderacion(item?.ponderacion) * 100),
+  0,
+);
+const isValidPonderacion = (value) => {
+  if (value == null || String(value).trim() === '') return false;
+  const parsed = Number(String(value).replace(',', '.'));
+  return Number.isFinite(parsed)
+    && parsed >= 1
+    && parsed <= 100
+    && Math.abs(parsed * 100 - Math.round(parsed * 100)) < 1e-7;
+};
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -104,13 +116,14 @@ const loadSavedState = (project) => {
     return {
       step: typeof parsed.step === 'number' ? parsed.step : 1,
       form: parsed.form || null,
+      entregableFiles: parsed.entregableFiles || {},
     };
   } catch {
     return null;
   }
 };
 
-const saveState = (project, step, form) => {
+const saveState = (project, step, form, entregableFiles = {}) => {
   const key = getStorageKey(project);
   if (!key) return;
   try {
@@ -118,7 +131,7 @@ const saveState = (project, step, form) => {
     delete serializable.actaConstitucionPdf;
     delete serializable.cronogramaPdf;
     delete serializable.planComunicacionesPdf;
-    localStorage.setItem(key, JSON.stringify({ step, form: serializable }));
+    localStorage.setItem(key, JSON.stringify({ step, form: serializable, entregableFiles }));
   } catch {
     // silently fail
   }
@@ -134,7 +147,7 @@ const clearSavedState = (project) => {
   }
 };
 
-const buildDraftPayload = (step, form, fasesCompletadas) => ({
+const buildDraftPayload = (step, form, fasesCompletadas, entregableFiles = {}) => ({
   faseActual: step,
   fasesCompletadas: fasesCompletadas || {},
   datosFase1: {
@@ -164,7 +177,11 @@ const buildDraftPayload = (step, form, fasesCompletadas) => ({
     riesgos: form.riesgosIniciales || [],
   },
   datosFase7: {
-    documentos: {},
+    documentos: Object.fromEntries(
+      Object.entries(entregableFiles)
+        .filter(([, file]) => file?.staged)
+        .map(([fileKey, file]) => [fileKey, file.name]),
+    ),
   },
   ultimoGuardado: new Date().toISOString(),
 });
@@ -254,7 +271,7 @@ const ProjectOnboardingWizard = ({
   const [petiCatalog, setPetiCatalog] = useState(null);
   const [petiCatalogLoading, setPetiCatalogLoading] = useState(false);
   const [dependencias, setDependencias] = useState([]);
-  const [entregableFiles, setEntregableFiles] = useState({});
+  const [entregableFiles, setEntregableFiles] = useState(() => savedState?.entregableFiles || {});
   const [uploadingDocuments, setUploadingDocuments] = useState({});
 
   // Backend draft states
@@ -336,12 +353,30 @@ const ProjectOnboardingWizard = ({
           restoredForm.furag = { ...draftFurag, ...normalizeFurag(localState.form.furag) };
         }
 
-        setForm(restoredForm);
+        // El borrador y los documentos se recuperan en peticiones paralelas.
+        // Conserva los documentos que ya haya aplicado loadUploadedDocuments
+        // si su respuesta llega antes que la del borrador.
+        setForm((current) => ({
+          ...restoredForm,
+          actaConstitucionPdf: current.actaConstitucionPdf || restoredForm.actaConstitucionPdf,
+          cronogramaPdf: current.cronogramaPdf || restoredForm.cronogramaPdf,
+          planComunicacionesPdf: current.planComunicacionesPdf || restoredForm.planComunicacionesPdf,
+        }));
         setFasesCompletadas(draft.fasesCompletadas || {});
 
         // Restore step from draft or localStorage
         const targetStep = localState?.step || draft.faseActual || 1;
         setStep(targetStep);
+
+        const draftEvidence = draft.datosFase7?.documentos || {};
+        const restoredEvidenceFiles = Object.fromEntries(
+          Object.entries(draftEvidence).map(([fileKey, name]) => [fileKey, {
+            name,
+            staged: true,
+            persisted: true,
+          }]),
+        );
+        setEntregableFiles((current) => ({ ...restoredEvidenceFiles, ...current }));
         
         isInitializedRef.current = true;
       } catch (err) {
@@ -444,14 +479,19 @@ const ProjectOnboardingWizard = ({
     if (fileEntry) {
       const [field, file] = fileEntry;
       setUploadingDocuments((current) => ({ ...current, [field]: true }));
-      setErrors((current) => ({ ...current, [field]: null }));
+      setErrors((current) => {
+        if (!(field in current)) return current;
+        const next = { ...current };
+        delete next[field];
+        return next;
+      });
       try {
         await documentService.cargarDocumento(project.id, documentFields[field], file,
           'Documento cargado durante el proceso de completar información del proyecto');
         const persistedFile = { name: file.name, size: file.size, persisted: true };
         setForm((current) => {
           const merged = mergeForm(current, { [field]: persistedFile });
-          saveState(project, step, merged);
+          saveState(project, step, merged, entregableFiles);
           return merged;
         });
       } catch (uploadError) {
@@ -465,7 +505,7 @@ const ProjectOnboardingWizard = ({
     }
     const merged = mergeForm(form, partialData);
     setForm(merged);
-    saveState(project, step, merged);
+    saveState(project, step, merged, entregableFiles);
     // Solo re-valida en vivo si ya hubo un intento fallido: mantiene marcados
     // los campos pendientes y limpia cada marca en cuanto el campo se completa.
     setErrors((prev) => (Object.keys(prev).length > 0 ? validateStep(step, merged) : prev));
@@ -485,20 +525,48 @@ const ProjectOnboardingWizard = ({
     handleChange({ objetivosEspecificos: (form.objetivosEspecificos || []).filter((_, i) => i !== index) });
   };
 
-  const handleEntregableFileChange = (fIndex, hIndex, eIndex, file) => {
+  const handleEntregableFileChange = async (fIndex, hIndex, eIndex, file) => {
     const key = `${fIndex}-${hIndex}-${eIndex}`;
-    setEntregableFiles((prev) => {
-      if (!file) {
-        if (!(key in prev)) return prev;
-        const next = { ...prev };
-        delete next[key];
-        return next;
+    const uploadKey = `retroactive_${key}`;
+    setUploadingDocuments((current) => ({ ...current, [uploadKey]: true }));
+
+    try {
+      if (file) {
+        await projectService.uploadCompletionDraftEvidence(project.id, key, file);
+      } else {
+        await projectService.deleteCompletionDraftEvidence(project.id, key);
       }
-      return {
-        ...prev,
-        [key]: file,
-      };
-    });
+
+      const nextFiles = { ...entregableFiles };
+      if (file) {
+        nextFiles[key] = { name: file.name, staged: true, persisted: true };
+      } else {
+        delete nextFiles[key];
+      }
+
+      const nextForm = { ...form, fases: [...(form.fases || [])] };
+      const fase = { ...nextForm.fases[fIndex], hitos: [...(nextForm.fases[fIndex]?.hitos || [])] };
+      const hito = { ...fase.hitos[hIndex], entregables: [...(fase.hitos[hIndex]?.entregables || [])] };
+      const entregable = { ...hito.entregables[eIndex] };
+      if (file) entregable.archivoPdf = file.name;
+      else delete entregable.archivoPdf;
+      hito.entregables[eIndex] = entregable;
+      fase.hitos[hIndex] = hito;
+      nextForm.fases[fIndex] = fase;
+
+      setEntregableFiles(nextFiles);
+      setForm(nextForm);
+      saveState(project, step, nextForm, nextFiles);
+      await projectService.saveCompletionDraft(
+        project.id,
+        buildDraftPayload(step, nextForm, fasesCompletadas, nextFiles),
+      );
+    } catch (uploadError) {
+      const detail = uploadError?.response?.data?.detail || uploadError?.message || 'No fue posible guardar el archivo.';
+      emitToast({ tone: 'error', title: 'Soporte no guardado', message: detail });
+    } finally {
+      setUploadingDocuments((current) => ({ ...current, [uploadKey]: false }));
+    }
   };
 
   const isRetroactiveDate = (fechaLimite) => {
@@ -573,23 +641,26 @@ const ProjectOnboardingWizard = ({
       }
 
       (source.fases || []).forEach((fase, faseIndex) => {
+        if ((fase.descripcion || '').length > 400) nextErrors[`fase_${faseIndex}_descripcion`] = `La descripción de la fase supera el máximo de 400 caracteres (actual: ${fase.descripcion.length}).`;
         if (!fase.nombre?.trim()) nextErrors[`fase_${faseIndex}_nombre`] = 'El nombre de la fase es obligatorio.';
-        if (!fase.ponderacion || parseFloat(fase.ponderacion) <= 0) nextErrors[`fase_${faseIndex}_ponderacion`] = 'La ponderacion debe ser mayor a 0.';
+          if (!isValidPonderacion(fase.ponderacion)) nextErrors[`fase_${faseIndex}_ponderacion`] = 'La ponderacion debe estar entre 1 y 100, con máximo dos decimales.';
         if (!(fase.hitos || []).length) {
           nextErrors[`fase_${faseIndex}_hitos`] = `La fase ${faseIndex + 1} debe tener al menos un hito.`;
         }
 
         (fase.hitos || []).forEach((hito, hitoIndex) => {
+          if ((hito.descripcion || '').length > 400) nextErrors[`hito_${faseIndex}_${hitoIndex}_descripcion`] = `La descripción del hito supera el máximo de 400 caracteres (actual: ${hito.descripcion.length}).`;
           if (!hito.nombre?.trim()) nextErrors[`hito_${faseIndex}_${hitoIndex}_nombre`] = 'El nombre del hito es obligatorio.';
-          if (!hito.ponderacion || parseFloat(hito.ponderacion) <= 0) nextErrors[`hito_${faseIndex}_${hitoIndex}_ponderacion`] = 'La ponderacion del hito debe ser mayor a 0.';
+            if (!isValidPonderacion(hito.ponderacion)) nextErrors[`hito_${faseIndex}_${hitoIndex}_ponderacion`] = 'La ponderacion del hito debe estar entre 1 y 100, con máximo dos decimales.';
           if (!(hito.entregables || []).length) {
             nextErrors[`hito_${faseIndex}_${hitoIndex}_entregables`] = `El hito ${faseIndex + 1}.${hitoIndex + 1} debe tener al menos un entregable.`;
           }
 
           (hito.entregables || []).forEach((entregable, entregableIndex) => {
+            if ((entregable.descripcion || '').length > 400) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_descripcion`] = `La descripción del entregable supera el máximo de 400 caracteres (actual: ${entregable.descripcion.length}).`;
             if (!entregable.nombre?.trim()) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_nombre`] = 'El nombre del entregable es obligatorio.';
             if (!entregable.descripcion?.trim()) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_descripcion`] = 'La descripción del entregable es obligatoria.';
-            if (!entregable.ponderacion || parseFloat(entregable.ponderacion) <= 0) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_ponderacion`] = 'La ponderacion del entregable debe ser mayor a 0.';
+            if (!isValidPonderacion(entregable.ponderacion)) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_ponderacion`] = 'La ponderacion del entregable debe estar entre 1 y 100, con máximo dos decimales.';
             if (!entregable.fechaInicio) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaInicio`] = 'La fecha de inicio es obligatoria.';
             if (!entregable.fechaLimite) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha de corte es obligatoria.';
             if (entregable.fechaInicio && entregable.fechaLimite && new Date(entregable.fechaLimite) < new Date(entregable.fechaInicio)) {
@@ -603,20 +674,20 @@ const ProjectOnboardingWizard = ({
             }
           });
 
-          const sumaEntregables = sumPonderacion(hito.entregables || []);
-          if ((hito.entregables || []).length > 0 && Math.abs(sumaEntregables - 100) > 0.01) {
+          const sumaEntregablesCentimos = sumPonderacionCentimos(hito.entregables || []);
+          if ((hito.entregables || []).length > 0 && sumaEntregablesCentimos !== 10_000) {
             nextErrors[`hito_${faseIndex}_${hitoIndex}_ponderacion_suma`] = `Los entregables del hito ${faseIndex + 1}.${hitoIndex + 1} deben sumar 100%.`;
           }
         });
 
-        const sumaHitos = sumPonderacion(fase.hitos || []);
-        if ((fase.hitos || []).length > 0 && Math.abs(sumaHitos - 100) > 0.01) {
+        const sumaHitosCentimos = sumPonderacionCentimos(fase.hitos || []);
+        if ((fase.hitos || []).length > 0 && sumaHitosCentimos !== 10_000) {
           nextErrors[`fase_${faseIndex}_ponderacion_suma`] = `Los hitos de la fase ${faseIndex + 1} deben sumar 100%.`;
         }
       });
 
-      const sumaFases = sumPonderacion(source.fases || []);
-      if ((source.fases || []).length > 0 && Math.abs(sumaFases - 100) > 0.01) {
+      const sumaFasesCentimos = sumPonderacionCentimos(source.fases || []);
+      if ((source.fases || []).length > 0 && sumaFasesCentimos !== 10_000) {
         nextErrors.fases = 'La suma total de fases debe ser exactamente 100%.';
       }
     }
@@ -655,6 +726,7 @@ const ProjectOnboardingWizard = ({
       if (!tieneSeguridad) nextErrors.riesgoSeguridad = 'Debe registrar al menos un riesgo de seguridad de la información.';
       riesgos.forEach((r, i) => {
         if (!r.descripcion?.trim()) nextErrors[`riesgo_${i}_descripcion`] = 'La descripcion del riesgo es obligatoria.';
+        else if (r.descripcion.length > 400) nextErrors[`riesgo_${i}_descripcion`] = `La descripción del riesgo supera el máximo de 400 caracteres (actual: ${r.descripcion.length}).`;
         if (!r.probabilidad) nextErrors[`riesgo_${i}_probabilidad`] = 'La probabilidad es obligatoria.';
         if (!r.impacto) nextErrors[`riesgo_${i}_impacto`] = 'El impacto es obligatorio.';
       });
@@ -663,35 +735,58 @@ const ProjectOnboardingWizard = ({
     return nextErrors;
   };
 
-  const announceValidationErrors = (nextErrors) => {
-    const messages = Object.values(nextErrors);
-    emitToast({
-      tone: 'warning',
-      title: `Faltan ${messages.length} campo(s) por completar`,
-      message: messages.slice(0, 3).join(' ') + (messages.length > 3 ? ` (+${messages.length - 3} más)` : ''),
-    });
+  const announceValidationErrors = () => {
     requestAnimationFrame(() => {
-      document.querySelector('.project-onboarding .input-error')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      document.querySelector('.project-onboarding .input-error, .project-onboarding .doc-card.has-error')
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     });
   };
 
-  const handleStepChange = (targetStep) => {
+  const handleStepChange = async (targetStep) => {
+    if (Object.values(uploadingDocuments).some(Boolean)) return;
     if (targetStep === step) return;
-    saveState(project, targetStep, form);
-    setStep(targetStep);
-    setErrors({});
+    if (targetStep > step) {
+      for (let stepToValidate = step; stepToValidate < targetStep; stepToValidate += 1) {
+        const nextErrors = validateStep(stepToValidate);
+        if (Object.keys(nextErrors).length > 0) {
+          setErrors(nextErrors);
+          announceValidationErrors();
+          return;
+        }
+      }
+    }
+    try {
+      setSavingDraft(true);
+      await projectService.saveCompletionDraft(
+        project.id,
+        buildDraftPayload(targetStep, form, fasesCompletadas, entregableFiles),
+      );
+      saveState(project, targetStep, form, entregableFiles);
+      setStep(targetStep);
+      setErrors({});
+    } catch (saveError) {
+      saveState(project, step, form, entregableFiles);
+      emitToast({
+        tone: 'error',
+        title: 'Borrador no guardado',
+        message: saveError?.response?.data?.detail || 'No fue posible guardar los cambios antes de avanzar.',
+      });
+    } finally {
+      setSavingDraft(false);
+    }
   };
 
   const handleCloseWizard = () => {
+    if (Object.values(uploadingDocuments).some(Boolean)) return;
     setShowCloseConfirm(true);
   };
 
   const confirmCloseWizard = async () => {
     setShowCloseConfirm(false);
-    saveState(project, step, form);
+    saveState(project, step, form, entregableFiles);
     try {
       setSavingDraft(true);
-      const draftData = buildDraftPayload(step, form, fasesCompletadas);
+      const draftData = buildDraftPayload(step, form, fasesCompletadas, entregableFiles);
       await projectService.saveCompletionDraft(project.id, draftData);
       clearSavedState(project);
     } catch (err) {
@@ -843,12 +938,17 @@ const ProjectOnboardingWizard = ({
   const handleSubmit = (event) => {
     event.preventDefault();
 
+    if (step < STEPS.length) {
+      handleStepChange(step + 1);
+      return;
+    }
+
     for (const targetStep of STEPS.map((item) => item.id)) {
       const nextErrors = validateStep(targetStep);
       if (Object.keys(nextErrors).length > 0) {
         setStep(targetStep);
         setErrors(nextErrors);
-        announceValidationErrors(nextErrors);
+        announceValidationErrors();
         return;
       }
     }
@@ -858,7 +958,30 @@ const ProjectOnboardingWizard = ({
     const payload = buildPayload();
     console.log('[FURAG] Body enviado al backend:', JSON.stringify(payload.furag, null, 2));
     console.log('[PAYLOAD COMPLETO]', JSON.stringify(payload, null, 2));
-    onComplete?.(payload, { entregableFiles });
+    onComplete?.(payload, {
+      entregableFiles,
+      onValidationErrors: (serverErrors) => {
+        const mapped = {};
+        let firstInvalidStep = null;
+        Object.entries(serverErrors || {}).forEach(([path, message]) => {
+          if (path === 'dependencia') {
+            mapped.dependencia = message;
+            firstInvalidStep = firstInvalidStep ?? 2;
+            return;
+          }
+          const match = path.match(/riesgosIniciales\[(\d+)\]\.(descripcion|probabilidad|impacto|entidadResponsable)/);
+          if (!match) return;
+          const field = match[2] === 'entidadResponsable' ? 'responsable' : match[2];
+          mapped[`riesgo_${match[1]}_${field}`] = message;
+          firstInvalidStep = firstInvalidStep ?? 7;
+        });
+        if (Object.keys(mapped).length) {
+          setStep(firstInvalidStep);
+          setErrors(mapped);
+          announceValidationErrors();
+        }
+      },
+    });
   };
 
   const renderStep = () => {
@@ -1015,6 +1138,7 @@ const ProjectOnboardingWizard = ({
               type="button"
               className="btn-ghost project-onboarding__close-btn"
               onClick={handleCloseWizard}
+              disabled={Object.values(uploadingDocuments).some(Boolean)}
               title="Cerrar y guardar progreso"
             >
               <X size={18} />
@@ -1073,19 +1197,19 @@ const ProjectOnboardingWizard = ({
 
           {renderStep()}
 
-          {Object.keys(errors).length > 0 && (
+          {Object.values(errors).some(Boolean) && (
             <div className="error-banner error-banner--summary" role="alert">
               <AlertTriangle size={18} />
               <div className="error-banner__body">
                 <strong>
-                  Faltan {Object.keys(errors).length} campo(s) por completar o corregir en este paso.
+                  Faltan {Object.values(errors).filter(Boolean).length} campo(s) por completar o corregir en este paso.
                 </strong>
                 <ul className="error-banner__list">
-                  {Object.values(errors).slice(0, 8).map((message, index) => (
+                  {Object.values(errors).filter(Boolean).slice(0, 8).map((message, index) => (
                     <li key={index}>{message}</li>
                   ))}
-                  {Object.keys(errors).length > 8 && (
-                    <li>y {Object.keys(errors).length - 8} campo(s) más marcados arriba.</li>
+                  {Object.values(errors).filter(Boolean).length > 8 && (
+                    <li>y {Object.values(errors).filter(Boolean).length - 8} campo(s) más marcados arriba.</li>
                   )}
                 </ul>
               </div>
@@ -1095,11 +1219,26 @@ const ProjectOnboardingWizard = ({
           {error ? <div className="error-banner">{error}</div> : null}
 
           <div className="project-onboarding__footer">
-            <span />
+            <div className="project-onboarding__step-actions">
+              {step > 1 && (
+                <button type="button" className="btn-ghost" onClick={() => handleStepChange(step - 1)}>
+                  Anterior
+                </button>
+              )}
+            </div>
             <div className="compact-toolbar">
-              <button type="button" className="btn-primary" onClick={handleSubmit} disabled={saving || Object.values(uploadingDocuments).some(Boolean)}>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={step < STEPS.length ? () => handleStepChange(step + 1) : handleSubmit}
+                disabled={saving || Object.values(uploadingDocuments).some(Boolean)}
+              >
                 <Save size={16} />
-                {Object.values(uploadingDocuments).some(Boolean) ? 'Guardando documentos...' : saving ? 'Guardando...' : 'Completar proyecto'}
+                {Object.values(uploadingDocuments).some(Boolean)
+                  ? 'Guardando documentos...'
+                  : saving
+                    ? 'Guardando...'
+                    : step < STEPS.length ? 'Siguiente' : 'Completar proyecto'}
               </button>
             </div>
           </div>
