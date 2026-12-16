@@ -15,7 +15,7 @@ public class MiembroEquipo {
     @Column(name = "miembro_rol", length = 100)
     private String rol;
 
-    @Column(name = "miembro_dependencia", length = 150)
+    @Column(name = "miembro_dependencia", length = 300)
     private String dependencia;
 
     @Column(name = "miembro_telefono", length = 30)

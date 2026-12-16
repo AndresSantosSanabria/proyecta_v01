@@ -37,6 +37,17 @@ const cronogramaService = {
   },
 
   /**
+   * Obtiene el avance calculado del proyecto, incluida la fecha de corte usada
+   * para los indicadores.
+   * @param {string|number} proyectoId - ID del proyecto.
+   * @returns {Promise<Object>}
+   */
+  getAvanceProyecto: async (proyectoId) => {
+    const { data } = await apiClient.get(`/proyectos/${normalizeProjectId(proyectoId)}/avance`);
+    return data;
+  },
+
+  /**
    * Sube un archivo PDF de cronograma para el proyecto.
    * @param {string|number} proyectoId - ID del proyecto.
    * @param {File} file - El archivo PDF a subir.

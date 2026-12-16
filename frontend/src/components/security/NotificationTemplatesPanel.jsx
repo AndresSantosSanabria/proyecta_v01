@@ -139,7 +139,7 @@ const templateVariables = [
   { key: 'estado_nuevo', label: 'Estado nuevo', description: 'Estado después del cambio.' },
   { key: 'dias_restantes', label: 'Días restantes', description: 'Días para el vencimiento del entregable.' },
   { key: 'dias_vencido', label: 'Días vencido', description: 'Días desde el vencimiento del entregable.' },
-  { key: 'fecha_limite', label: 'Fecha de corte', description: 'Fecha de corte del entregable.' },
+  { key: 'fecha_limite', label: 'Fecha límite', description: 'Fecha límite del entregable.' },
   { key: 'projectId', label: 'ID del proyecto', description: 'Identificador del proyecto.' },
   { key: 'projectName', label: 'Nombre del proyecto (evento)', description: 'Nombre del proyecto en el evento.' },
   { key: 'actorUsername', label: 'Usuario actor', description: 'Usuario que ejecutó la acción.' },

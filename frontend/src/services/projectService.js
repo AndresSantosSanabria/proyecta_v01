@@ -95,8 +95,8 @@ const projectService = {
    * @param {string|number} id 
    * @returns {Promise<Object>}
    */
-  getById: async (id) => {
-    const { data } = await apiClient.get(`/proyectos/${normalizeProjectId(id)}`);
+  getById: async (id, config = {}) => {
+    const { data } = await apiClient.get(`/proyectos/${normalizeProjectId(id)}`, config);
     return data;
   },
 
@@ -134,12 +134,17 @@ const projectService = {
   },
 
   getCompletionStatus: async (id) => {
-    const { data } = await apiClient.get(`/proyectos/${normalizeProjectId(id)}/completion-status`);
+    const { data } = await apiClient.get(`/proyectos/${normalizeProjectId(id)}/completion-status`, { suppressAuthToast: true });
     return data;
   },
 
   completeInitialInfo: async (id, projectData) => {
-    const { data } = await apiClient.put(`/proyectos/${normalizeProjectId(id)}/completar-informacion`, projectData);
+    const { data } = await apiClient.put(`/proyectos/${normalizeProjectId(id)}/completar-informacion`, projectData, { suppressAuthToast: true });
+    return data;
+  },
+
+  confirmInitialInfo: async (id, projectData) => {
+    const { data } = await apiClient.put(`/proyectos/${normalizeProjectId(id)}/confirmar-completitud-inicial`, projectData, { suppressAuthToast: true });
     notifyProjectsChanged();
     return data;
   },
@@ -153,7 +158,7 @@ const projectService = {
    * @returns {Promise<Object>}
    */
   saveCompletionDraft: async (id, draftData) => {
-    const { data } = await apiClient.patch(`/proyectos/${normalizeProjectId(id)}/completitud-borrador`, draftData);
+    const { data } = await apiClient.patch(`/proyectos/${normalizeProjectId(id)}/completitud-borrador`, draftData, { suppressAuthToast: true });
     return data;
   },
 
@@ -163,7 +168,7 @@ const projectService = {
    * @returns {Promise<Object>}
    */
   getCompletionDraft: async (id, config = {}) => {
-    const { data } = await apiClient.get(`/proyectos/${normalizeProjectId(id)}/completitud-borrador`, config);
+    const { data } = await apiClient.get(`/proyectos/${normalizeProjectId(id)}/completitud-borrador`, { ...config, suppressAuthToast: true });
     return data;
   },
 
@@ -173,6 +178,7 @@ const projectService = {
     const { data } = await apiClient.post(
       `/proyectos/${normalizeProjectId(id)}/completitud-borrador/evidencias/${encodeURIComponent(fileKey)}`,
       formData,
+      { suppressAuthToast: true },
     );
     return data;
   },
@@ -180,7 +186,7 @@ const projectService = {
   downloadCompletionDraftEvidence: async (id, fileKey) => {
     const { data } = await apiClient.get(
       `/proyectos/${normalizeProjectId(id)}/completitud-borrador/evidencias/${encodeURIComponent(fileKey)}`,
-      { responseType: 'blob' },
+      { responseType: 'blob', suppressAuthToast: true },
     );
     return data;
   },
@@ -188,6 +194,7 @@ const projectService = {
   deleteCompletionDraftEvidence: async (id, fileKey) => {
     const { data } = await apiClient.delete(
       `/proyectos/${normalizeProjectId(id)}/completitud-borrador/evidencias/${encodeURIComponent(fileKey)}`,
+      { suppressAuthToast: true },
     );
     return data;
   },
@@ -375,6 +382,7 @@ const projectService = {
       `/proyectos/${normalizeProjectId(proyectoId)}/avance/entregables/${entregableId}/evidencia`,
       formData,
       {
+        suppressAuthToast: true,
         params: { fechaEntrega: fechaEntrega || new Date().toISOString().split('T')[0] },
         onUploadProgress: (progressEvent) => {
           if (onUploadProgress && progressEvent.total) {

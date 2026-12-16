@@ -59,7 +59,7 @@ describe('permisos para modificar entregables', () => {
     renderTable();
 
     expect(screen.getByRole('columnheader', { name: 'Proyecto' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Modificar fecha de corte' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modificar fecha límite' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Modificar descripción' })).toBeInTheDocument();
   });
 
@@ -67,7 +67,7 @@ describe('permisos para modificar entregables', () => {
     auth.roles = ['DIRECTOR_PROYECTO'];
     renderTable();
 
-    expect(screen.queryByRole('button', { name: 'Modificar fecha de corte' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modificar fecha límite' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Modificar descripción' })).not.toBeInTheDocument();
   });
 });

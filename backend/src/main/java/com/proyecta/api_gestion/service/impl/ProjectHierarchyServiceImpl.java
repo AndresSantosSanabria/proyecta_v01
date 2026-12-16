@@ -58,7 +58,7 @@ public class ProjectHierarchyServiceImpl implements ProjectHierarchyService {
 
     private static final String DIAS_POR_VENCER_PARAM = "dias_por_vencer";
     private static final int DIAS_POR_VENCER_DEFAULT = 7;
-    private static final long MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L;
+    private static final long MAX_FILE_SIZE_BYTES = 45L * 1024L * 1024L;
     private static final String CAMBIOS_FECHA_SUBDIR = "cambios-fecha";
     private static final String FASE_NO_ENCONTRADA = "Fase no encontrada";
     private static final String HITO_NO_ENCONTRADO = "Hito no encontrado";

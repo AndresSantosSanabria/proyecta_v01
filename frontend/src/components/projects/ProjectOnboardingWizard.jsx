@@ -34,6 +34,10 @@ const STEPS = [
   { id: 7, label: 'Matriz de riesgos' },
 ];
 
+const MAX_DOCUMENT_SIZE_MB = 45;
+const MAX_DOCUMENT_SIZE_BYTES = MAX_DOCUMENT_SIZE_MB * 1024 * 1024;
+const formatFileSize = (sizeBytes) => `${(sizeBytes / (1024 * 1024)).toFixed(2)} MB`;
+
 const initialForm = (project) => ({
   dependencia: project?.dependencia || '',
   fechaInicio: project?.fechaInicio || new Date().toISOString().slice(0, 10),
@@ -69,6 +73,9 @@ const isValidPonderacion = (value) => {
 };
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+const exceedsTextLimit = (value, limit) => String(value || '').length > limit;
+const textLimitMessage = (label, limit) => `${label} no puede superar los ${limit} caracteres.`;
 
 // FURAG field keys are fully dynamic — they come from petiCatalog.furagPreguntas at runtime.
 // Do NOT hardcode them here. This allows admins to add/remove FURAG questions from
@@ -427,8 +434,23 @@ const ProjectOnboardingWizard = ({
   }), [project]);
 
   const handleInfoSave = async (fields) => {
-    await projectService.update(project.id, fields);
-    emitToast({ tone: 'success', title: 'Guardado', message: 'Información actualizada correctamente.' });
+    const [field, value] = Object.entries(fields)[0] || [];
+    if (field === 'nombre' && exceedsTextLimit(value, 300)) {
+      const message = textLimitMessage('El nombre del proyecto', 300);
+      emitToast({ tone: 'error', title: 'Información no guardada', message });
+      throw new Error(message);
+    }
+    try {
+      await projectService.update(project.id, fields);
+      emitToast({ tone: 'success', title: 'Guardado', message: 'Información actualizada correctamente.' });
+    } catch (saveError) {
+      const backendMessage = saveError?.response?.data?.errors?.nombre
+        || saveError?.response?.data?.detail
+        || saveError?.response?.data?.message
+        || 'No se pudo guardar la información. Revise el valor ingresado.';
+      emitToast({ tone: 'error', title: 'Información no guardada', message: backendMessage });
+      throw saveError;
+    }
   };
 
   useEffect(() => {
@@ -478,6 +500,12 @@ const ProjectOnboardingWizard = ({
       documentFields[field] && typeof File !== 'undefined' && value instanceof File);
     if (fileEntry) {
       const [field, file] = fileEntry;
+      if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
+        const message = `El PDF "${file.name}" pesa ${formatFileSize(file.size)} y el máximo permitido es ${MAX_DOCUMENT_SIZE_MB} MB.`;
+        setErrors((current) => ({ ...current, [field]: message }));
+        emitToast({ tone: 'error', title: 'Archivo demasiado grande', message });
+        return;
+      }
       setUploadingDocuments((current) => ({ ...current, [field]: true }));
       setErrors((current) => {
         if (!(field in current)) return current;
@@ -495,9 +523,12 @@ const ProjectOnboardingWizard = ({
           return merged;
         });
       } catch (uploadError) {
-        const detail = uploadError?.response?.data?.detail || uploadError?.response?.data?.message || uploadError?.message;
-        setErrors((current) => ({ ...current, [field]: `No se pudo guardar el documento: ${detail || 'intente de nuevo.'}` }));
-        emitToast({ tone: 'error', title: 'Documento no guardado', message: detail || 'No fue posible guardar el archivo en el servidor.' });
+        const detail = uploadError?.response?.data?.detail || uploadError?.response?.data?.message;
+        const message = uploadError?.response?.status === 413
+          ? `El PDF "${file.name}" pesa ${formatFileSize(file.size)} y el máximo permitido es ${MAX_DOCUMENT_SIZE_MB} MB.`
+          : (detail || 'No fue posible guardar el archivo en el servidor. Intente nuevamente.');
+        setErrors((current) => ({ ...current, [field]: `No se pudo guardar el documento: ${message}` }));
+        emitToast({ tone: 'error', title: 'Documento no guardado', message });
       } finally {
         setUploadingDocuments((current) => ({ ...current, [field]: false }));
       }
@@ -587,6 +618,9 @@ const ProjectOnboardingWizard = ({
 
     if (targetStep === 2) {
       if (!source.dependencia) nextErrors.dependencia = 'Seleccione una dependencia.';
+      if ((source.dependencia || '').length > 300) {
+        nextErrors.dependencia = 'La dependencia o entidad no puede superar los 300 caracteres.';
+      }
       if (!String(source.alcanceDetallado || '').trim()) nextErrors.alcanceDetallado = 'El alcance es obligatorio.';
       if (source.presupuestoEstimado === '' || source.presupuestoEstimado == null) {
         nextErrors.presupuestoEstimado = 'El presupuesto estimado es obligatorio.';
@@ -604,6 +638,12 @@ const ProjectOnboardingWizard = ({
     if (targetStep === 3) {
       if (!source.patrocinador?.nombre?.trim()) nextErrors.patrocinadorNombre = 'El nombre del patrocinador es obligatorio.';
       if (!source.patrocinador?.cargo?.trim()) nextErrors.patrocinadorCargo = 'El cargo del patrocinador es obligatorio.';
+      if (exceedsTextLimit(source.patrocinador?.nombre, 120)) nextErrors.patrocinadorNombre = textLimitMessage('El nombre del patrocinador', 120);
+      if (exceedsTextLimit(source.patrocinador?.cargo, 100)) nextErrors.patrocinadorCargo = textLimitMessage('El cargo del patrocinador', 100);
+      if (exceedsTextLimit(source.patrocinador?.procesoSigc, 100)) nextErrors.patrocinadorProcesoSigc = textLimitMessage('El proceso SIGC', 100);
+      if ((source.patrocinador?.procedimientoSigc || '').length > 300) {
+        nextErrors.patrocinadorProcedimientoSigc = 'El procedimiento SIGC no puede superar los 300 caracteres.';
+      }
 
       const equipo = source.equipoTrabajo || [];
       if (equipo.length === 0) {
@@ -613,6 +653,9 @@ const ProjectOnboardingWizard = ({
         if (!miembro?.nombre?.trim()) nextErrors[`integrante_${i}_nombre`] = `Integrante #${i + 1}: el nombre es obligatorio.`;
         if (!miembro?.cargo?.trim()) nextErrors[`integrante_${i}_cargo`] = `Integrante #${i + 1}: el cargo es obligatorio.`;
         if (!miembro?.rol?.trim()) nextErrors[`integrante_${i}_rol`] = `Integrante #${i + 1}: seleccione el rol en el proyecto.`;
+        if (exceedsTextLimit(miembro?.nombre, 120)) nextErrors[`integrante_${i}_nombre`] = `Integrante #${i + 1}: el nombre no puede superar los 120 caracteres.`;
+        if (exceedsTextLimit(miembro?.cargo, 100)) nextErrors[`integrante_${i}_cargo`] = `Integrante #${i + 1}: el cargo no puede superar los 100 caracteres.`;
+        if (exceedsTextLimit(miembro?.rol, 100)) nextErrors[`integrante_${i}_rol`] = `Integrante #${i + 1}: el rol no puede superar los 100 caracteres.`;
         if (!miembro?.telefono?.trim()) {
           nextErrors[`integrante_${i}_telefono`] = `Integrante #${i + 1}: el teléfono es obligatorio.`;
         }
@@ -620,6 +663,11 @@ const ProjectOnboardingWizard = ({
           nextErrors[`integrante_${i}_correo`] = `Integrante #${i + 1}: el correo electrónico es obligatorio.`;
         } else if (!EMAIL_REGEX.test(miembro.correo.trim())) {
           nextErrors[`integrante_${i}_correo`] = `Integrante #${i + 1}: el correo electrónico no es válido.`;
+        }
+        if (exceedsTextLimit(miembro?.telefono, 30)) nextErrors[`integrante_${i}_telefono`] = `Integrante #${i + 1}: el teléfono no puede superar los 30 caracteres.`;
+        if (exceedsTextLimit(miembro?.correo, 150)) nextErrors[`integrante_${i}_correo`] = `Integrante #${i + 1}: el correo electrónico no puede superar los 150 caracteres.`;
+        if ((miembro?.dependencia || '').length > 300) {
+          nextErrors[`integrante_${i}_dependencia`] = `Integrante #${i + 1}: la dependencia o entidad no puede superar los 300 caracteres.`;
         }
       });
 
@@ -629,6 +677,7 @@ const ProjectOnboardingWizard = ({
       }
       stakeholders.forEach((stakeholder, i) => {
         if (!stakeholder?.rol?.trim()) nextErrors[`stakeholder_${i}_rol`] = `Stakeholder #${i + 1}: el rol es obligatorio.`;
+        if (exceedsTextLimit(stakeholder?.rol, 150)) nextErrors[`stakeholder_${i}_rol`] = `Stakeholder #${i + 1}: el rol no puede superar los 150 caracteres.`;
         if (!stakeholder?.descripcion?.trim()) nextErrors[`stakeholder_${i}_descripcion`] = `Stakeholder #${i + 1}: la descripción es obligatoria.`;
         if (!stakeholder?.interes?.trim()) nextErrors[`stakeholder_${i}_interes`] = `Stakeholder #${i + 1}: el interés / expectativas es obligatorio.`;
         if (!stakeholder?.impacto?.trim()) nextErrors[`stakeholder_${i}_impacto`] = `Stakeholder #${i + 1}: el impacto en el proyecto es obligatorio.`;
@@ -643,6 +692,7 @@ const ProjectOnboardingWizard = ({
       (source.fases || []).forEach((fase, faseIndex) => {
         if ((fase.descripcion || '').length > 400) nextErrors[`fase_${faseIndex}_descripcion`] = `La descripción de la fase supera el máximo de 400 caracteres (actual: ${fase.descripcion.length}).`;
         if (!fase.nombre?.trim()) nextErrors[`fase_${faseIndex}_nombre`] = 'El nombre de la fase es obligatorio.';
+        if (exceedsTextLimit(fase.nombre, 150)) nextErrors[`fase_${faseIndex}_nombre`] = 'El nombre de la fase no puede superar los 150 caracteres.';
           if (!isValidPonderacion(fase.ponderacion)) nextErrors[`fase_${faseIndex}_ponderacion`] = 'La ponderacion debe estar entre 1 y 100, con máximo dos decimales.';
         if (!(fase.hitos || []).length) {
           nextErrors[`fase_${faseIndex}_hitos`] = `La fase ${faseIndex + 1} debe tener al menos un hito.`;
@@ -651,6 +701,7 @@ const ProjectOnboardingWizard = ({
         (fase.hitos || []).forEach((hito, hitoIndex) => {
           if ((hito.descripcion || '').length > 400) nextErrors[`hito_${faseIndex}_${hitoIndex}_descripcion`] = `La descripción del hito supera el máximo de 400 caracteres (actual: ${hito.descripcion.length}).`;
           if (!hito.nombre?.trim()) nextErrors[`hito_${faseIndex}_${hitoIndex}_nombre`] = 'El nombre del hito es obligatorio.';
+          if (exceedsTextLimit(hito.nombre, 150)) nextErrors[`hito_${faseIndex}_${hitoIndex}_nombre`] = 'El nombre del hito no puede superar los 150 caracteres.';
             if (!isValidPonderacion(hito.ponderacion)) nextErrors[`hito_${faseIndex}_${hitoIndex}_ponderacion`] = 'La ponderacion del hito debe estar entre 1 y 100, con máximo dos decimales.';
           if (!(hito.entregables || []).length) {
             nextErrors[`hito_${faseIndex}_${hitoIndex}_entregables`] = `El hito ${faseIndex + 1}.${hitoIndex + 1} debe tener al menos un entregable.`;
@@ -659,17 +710,18 @@ const ProjectOnboardingWizard = ({
           (hito.entregables || []).forEach((entregable, entregableIndex) => {
             if ((entregable.descripcion || '').length > 400) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_descripcion`] = `La descripción del entregable supera el máximo de 400 caracteres (actual: ${entregable.descripcion.length}).`;
             if (!entregable.nombre?.trim()) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_nombre`] = 'El nombre del entregable es obligatorio.';
+            if (exceedsTextLimit(entregable.nombre, 150)) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_nombre`] = 'El nombre del entregable no puede superar los 150 caracteres.';
             if (!entregable.descripcion?.trim()) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_descripcion`] = 'La descripción del entregable es obligatoria.';
             if (!isValidPonderacion(entregable.ponderacion)) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_ponderacion`] = 'La ponderacion del entregable debe estar entre 1 y 100, con máximo dos decimales.';
             if (!entregable.fechaInicio) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaInicio`] = 'La fecha de inicio es obligatoria.';
-            if (!entregable.fechaLimite) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha de corte es obligatoria.';
+            if (!entregable.fechaLimite) nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha límite es obligatoria.';
             if (entregable.fechaInicio && entregable.fechaLimite && new Date(entregable.fechaLimite) < new Date(entregable.fechaInicio)) {
-              nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha de corte debe ser mayor o igual a la fecha de inicio.';
+              nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_fechaLimite`] = 'La fecha límite debe ser mayor o igual a la fecha de inicio.';
             }
             if (entregable.fechaLimite && isRetroactiveDate(entregable.fechaLimite)) {
               const fileKey = `${faseIndex}-${hitoIndex}-${entregableIndex}`;
               if (!entregableFiles[fileKey]) {
-                nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha de corte es anterior a hoy.';
+                nextErrors[`ent_${faseIndex}_${hitoIndex}_${entregableIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha límite es anterior a hoy.';
               }
             }
           });
@@ -757,11 +809,18 @@ const ProjectOnboardingWizard = ({
     }
     try {
       setSavingDraft(true);
+      const nextFasesCompletadas = targetStep > step
+        ? { ...fasesCompletadas, ...Object.fromEntries(Array.from(
+          { length: targetStep - step },
+          (_, index) => [step + index, true],
+        )) }
+        : fasesCompletadas;
       await projectService.saveCompletionDraft(
         project.id,
-        buildDraftPayload(targetStep, form, fasesCompletadas, entregableFiles),
+        buildDraftPayload(targetStep, form, nextFasesCompletadas, entregableFiles),
       );
       saveState(project, targetStep, form, entregableFiles);
+      setFasesCompletadas(nextFasesCompletadas);
       setStep(targetStep);
       setErrors({});
     } catch (saveError) {
@@ -935,7 +994,7 @@ const ProjectOnboardingWizard = ({
   };
 
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (step < STEPS.length) {
@@ -954,8 +1013,26 @@ const ProjectOnboardingWizard = ({
     }
 
     setErrors({});
-    clearSavedState(project);
     const payload = buildPayload();
+    const completedPhases = Object.fromEntries(STEPS.map(({ id }) => [id, true]));
+    try {
+      setSavingDraft(true);
+      await projectService.saveCompletionDraft(
+        project.id,
+        buildDraftPayload(step, form, completedPhases, entregableFiles),
+      );
+      setFasesCompletadas(completedPhases);
+    } catch (saveError) {
+      emitToast({
+        tone: 'error',
+        title: 'Borrador no guardado',
+        message: saveError?.response?.data?.detail || 'No fue posible guardar los cambios antes de completar.',
+      });
+      return;
+    } finally {
+      setSavingDraft(false);
+    }
+    clearSavedState(project);
     console.log('[FURAG] Body enviado al backend:', JSON.stringify(payload.furag, null, 2));
     console.log('[PAYLOAD COMPLETO]', JSON.stringify(payload, null, 2));
     onComplete?.(payload, {
@@ -967,6 +1044,48 @@ const ProjectOnboardingWizard = ({
           if (path === 'dependencia') {
             mapped.dependencia = message;
             firstInvalidStep = firstInvalidStep ?? 2;
+            return;
+          }
+          const patrocinadorMatch = path.match(/^patrocinador\.(nombre|cargo|procesoSigc|procedimientoSigc)$/);
+          if (patrocinadorMatch) {
+            const patrocinadorFields = {
+              nombre: 'patrocinadorNombre',
+              cargo: 'patrocinadorCargo',
+              procesoSigc: 'patrocinadorProcesoSigc',
+              procedimientoSigc: 'patrocinadorProcedimientoSigc',
+            };
+            mapped[patrocinadorFields[patrocinadorMatch[1]]] = message;
+            firstInvalidStep = firstInvalidStep ?? 3;
+            return;
+          }
+          const equipoMatch = path.match(/^equipoTrabajo\[(\d+)\]\.(nombre|cargo|rol|dependencia|telefono|correo)$/);
+          if (equipoMatch) {
+            mapped[`integrante_${equipoMatch[1]}_${equipoMatch[2]}`] = message;
+            firstInvalidStep = firstInvalidStep ?? 3;
+            return;
+          }
+          const stakeholderMatch = path.match(/^stakeholders\[(\d+)\]\.(rol|descripcion|interes|impacto)$/);
+          if (stakeholderMatch) {
+            mapped[`stakeholder_${stakeholderMatch[1]}_${stakeholderMatch[2]}`] = message;
+            firstInvalidStep = firstInvalidStep ?? 3;
+            return;
+          }
+          const faseMatch = path.match(/^fases\[(\d+)\]\.(nombre|descripcion)$/);
+          if (faseMatch) {
+            mapped[`fase_${faseMatch[1]}_${faseMatch[2]}`] = message;
+            firstInvalidStep = firstInvalidStep ?? 4;
+            return;
+          }
+          const hitoMatch = path.match(/^fases\[(\d+)\]\.hitos\[(\d+)\]\.(nombre|descripcion)$/);
+          if (hitoMatch) {
+            mapped[`hito_${hitoMatch[1]}_${hitoMatch[2]}_${hitoMatch[3]}`] = message;
+            firstInvalidStep = firstInvalidStep ?? 4;
+            return;
+          }
+          const entregableMatch = path.match(/^fases\[(\d+)\]\.hitos\[(\d+)\]\.entregables\[(\d+)\]\.(nombre|descripcion)$/);
+          if (entregableMatch) {
+            mapped[`ent_${entregableMatch[1]}_${entregableMatch[2]}_${entregableMatch[3]}_${entregableMatch[4]}`] = message;
+            firstInvalidStep = firstInvalidStep ?? 4;
             return;
           }
           const match = path.match(/riesgosIniciales\[(\d+)\]\.(descripcion|probabilidad|impacto|entidadResponsable)/);

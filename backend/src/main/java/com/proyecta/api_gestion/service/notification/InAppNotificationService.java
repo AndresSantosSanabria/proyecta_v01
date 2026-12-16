@@ -16,6 +16,9 @@ import java.util.List;
 
 @Service
 public class InAppNotificationService {
+    private static final int MAX_TITLE_LENGTH = 500;
+    private static final int MAX_MESSAGE_LENGTH = 4_000;
+
     private final InAppNotificationRepositoryPort repository;
     private final SeguridadUsuarioRepositoryPort usuarioRepositoryPort;
 
@@ -34,13 +37,20 @@ public class InAppNotificationService {
         }
         InAppNotification notification = new InAppNotification();
         notification.setRecipient(user);
-        notification.setTitle(title);
-        notification.setMessage(message);
+        notification.setTitle(limitText(title, MAX_TITLE_LENGTH));
+        notification.setMessage(limitText(message, MAX_MESSAGE_LENGTH));
         notification.setEventCode(eventCode);
         notification.setSeverity(severity);
         notification.setSourceEntityId(sourceEntityId);
         notification.setTargetUrl(targetUrl);
         return repository.save(notification);
+    }
+
+    private String limitText(String value, int limit) {
+        if (value == null || value.isBlank()) {
+            return "Notificación";
+        }
+        return value.length() <= limit ? value : value.substring(0, limit);
     }
 
     @Transactional(readOnly = true)

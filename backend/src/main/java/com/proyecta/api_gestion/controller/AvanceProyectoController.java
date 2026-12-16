@@ -63,7 +63,7 @@ public class AvanceProyectoController implements IAvanceProyectoController {
 
     @Override
     @PostMapping(value = "/{proyectoId}/avance/entregables/{entregableId}/evidencia", consumes = "multipart/form-data")
-    @PreAuthorize("@proyectoSecurity.canAccessOperational('EVIDENCIA:CARGAR', #proyectoId, authentication)")
+    @PreAuthorize("@proyectoSecurity.canUploadInitialEvidence(#proyectoId, authentication)")
     public ResponseEntity<ApiResponse<EntregableAprobadoResponseDTO>> registrarEvidencia(
             @PathVariable String proyectoId,
             @PathVariable Integer entregableId,

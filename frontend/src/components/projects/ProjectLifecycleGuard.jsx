@@ -13,6 +13,10 @@ import './ProjectLifecycleGuard.css';
 const unwrapPayload = (value) => value?.data?.data ?? value?.data ?? value;
 
 const NEEDS_COMPLETION_STATUSES = ['PENDIENTE_COMPLETAR', 'PENDIENTE', 'REGISTRADO'];
+const MAX_DOCUMENT_SIZE_MB = 45;
+const MAX_DOCUMENT_SIZE_BYTES = MAX_DOCUMENT_SIZE_MB * 1024 * 1024;
+
+const formatFileSize = (sizeBytes) => `${(sizeBytes / (1024 * 1024)).toFixed(2)} MB`;
 
 const projectNeedsCompletion = (projectData, statusData) => {
   if (statusData?.requiereCompletitud) return true;
@@ -64,7 +68,7 @@ export const DocumentosPreWizardView = ({ project, completionStatus, onComplete,
     input.onchange = (e) => {
       const selected = e.target.files[0];
       if (selected) {
-        setFiles((prev) => ({ ...prev, [field]: selected }));
+        validateAndSetFile(field, selected);
       }
     };
     input.click();
@@ -74,11 +78,23 @@ export const DocumentosPreWizardView = ({ project, completionStatus, onComplete,
     setFiles((prev) => ({ ...prev, [field]: null }));
   };
 
+  const validateAndSetFile = (field, file) => {
+    if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
+      emitToast({
+        tone: 'error',
+        title: 'Archivo demasiado grande',
+        message: `El PDF "${file.name}" pesa ${formatFileSize(file.size)} y el maximo permitido es ${MAX_DOCUMENT_SIZE_MB} MB.`,
+      });
+      return;
+    }
+    setFiles((prev) => ({ ...prev, [field]: file }));
+  };
+
   const handleDrop = (field, e) => {
     e.preventDefault();
     const dropped = e.dataTransfer.files[0];
     if (dropped && dropped.type === 'application/pdf') {
-      setFiles((prev) => ({ ...prev, [field]: dropped }));
+      validateAndSetFile(field, dropped);
     }
   };
 
@@ -221,7 +237,7 @@ export const DocumentosPreWizardView = ({ project, completionStatus, onComplete,
                 ? uploadableTypes.length > 0
                   ? `Cargue los ${uploadableTypes.length} documento(s) devuelto(s). Los demas documentos no requieren accion.`
                   : 'Todos los documentos devueltos ya fueron cargados. El Gestor los revisara.'
-                : 'Cargue los 3 documentos en formato PDF. Todos son obligatorios para continuar.'}
+                : `Cargue los 3 documentos en formato PDF (maximo ${MAX_DOCUMENT_SIZE_MB} MB por archivo). Todos son obligatorios para continuar.`}
             </p>
 
             {missingTypes.length > 0 && (
@@ -327,7 +343,7 @@ export const DocumentosPreWizardView = ({ project, completionStatus, onComplete,
                           <Upload size={20} />
                         </div>
                         <p className="plg-doc-card__placeholder-title">{label}</p>
-                        <p className="plg-doc-card__placeholder-hint">Arrastre o haga clic para seleccionar. Solo PDF, max 20 MB.</p>
+                        <p className="plg-doc-card__placeholder-hint">Arrastre o haga clic para seleccionar. Solo PDF, max ${MAX_DOCUMENT_SIZE_MB} MB.</p>
                         {isMissing && (
                           <span className="plg-doc-card__missing-msg">
                             <AlertTriangle size={12} />
@@ -897,7 +913,7 @@ const PlazoVencidoView = ({ project, completionStatus, onRefresh }) => {
               <strong>{project?.nombre || 'Proyecto sin nombre'}</strong>
             </article>
             <article className="project-onboarding__locked-card">
-              <span>Fecha de corte</span>
+              <span>Fecha límite</span>
               <strong style={{ color: '#dc3545' }}>
                 {completionStatus?.fechaLimiteCompletar || 'Sin fecha'}
               </strong>
@@ -1096,7 +1112,7 @@ const ProjectLifecycleGuard = () => {
     try {
       if (!silent) setLoading(true);
       setError('');
-      const projectResponse = await projectService.getById(projectId);
+      const projectResponse = await projectService.getById(projectId, { suppressAuthToast: true });
       const projectData = unwrapPayload(projectResponse);
       setProject(projectData);
 
@@ -1226,6 +1242,9 @@ const ProjectLifecycleGuard = () => {
         await uploadRetroactiveEvidence(projectId, updatedProject, documents.entregableFiles);
       }
 
+      const confirmation = await projectService.confirmInitialInfo(projectId, payload);
+      setProject(unwrapPayload(confirmation));
+
       setCompletionStatus((current) => ({
         ...(current || {}),
         requiereCompletitud: false,
@@ -1239,16 +1258,20 @@ const ProjectLifecycleGuard = () => {
       });
     } catch (saveError) {
       console.error('No fue posible completar la informacion inicial:', saveError);
-      documents.onValidationErrors?.(saveError?.response?.data?.errors);
+      const validationErrors = saveError?.response?.data?.errors;
+      documents.onValidationErrors?.(validationErrors);
       const rawDetail = saveError?.response?.data?.detail
         || saveError?.response?.data?.message
         || saveError?.message
         || '';
-      setError(sanitizeBackendError(rawDetail));
+      const message = validationErrors && Object.keys(validationErrors).length > 0
+        ? 'Revise los campos marcados. Cada uno indica el dato que debe corregir.'
+        : sanitizeBackendError(rawDetail);
+      setError(message);
       emitToast({
         tone: 'error',
         title: 'No se pudo completar',
-        message: sanitizeBackendError(rawDetail),
+        message,
       });
     } finally {
       setSaving(false);

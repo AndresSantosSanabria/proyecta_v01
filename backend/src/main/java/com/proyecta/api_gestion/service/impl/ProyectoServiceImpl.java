@@ -394,9 +394,48 @@ public class ProyectoServiceImpl implements ProyectoService {
         }
 
         aplicarInformacionComplementaria(proyecto, dto);
+        Proyecto guardado = proyectoRepositoryPort.save(proyecto);
+        return proyectoRepositoryPort.findById(guardado.getId()).map(p -> {
+            initializeLazyCollections(p);
+            return mapToResponseDto(p);
+        }).orElseThrow(() -> new ResourceNotFoundException(MSG_PROYECTO_NO_ENCONTRADO + guardado.getId()));
+    }
+
+    @Override
+    @Transactional
+    public ProyectoResponseDTO confirmarInformacionInicial(String id, ProyectoCompletarInformacionDTO dto, String username) {
+        final String normalizedId = normalizeProjectId(id);
+        Proyecto proyecto = proyectoRepositoryPort.findById(normalizedId)
+                .orElseThrow(() -> new ResourceNotFoundException(MSG_PROYECTO_NO_ENCONTRADO + normalizedId));
+
+        if (!proyecto.requiereCompletitudDirector()) {
+            throw new BadRequestException("El proyecto no esta pendiente de completar.");
+        }
+        if (!tieneAccesoCompletitud(proyecto, username)) {
+            throw new BadRequestException("Solo el Director asignado o un Gestor puede completar la informacion inicial del proyecto.");
+        }
+        CompletitudBorradorDTO borrador = obtenerBorradorCompletitud(normalizedId, username);
+        List<Integer> fasesPendientes = List.of(1, 2, 3, 4, 5, 6, 7).stream()
+                .filter(fase -> !Boolean.TRUE.equals(borrador.fasesCompletadas().get(fase)))
+                .toList();
+        if (!fasesPendientes.isEmpty()) {
+            throw new BadRequestException("No se puede activar el proyecto: faltan los pasos obligatorios "
+                    + fasesPendientes.stream().map(String::valueOf).collect(Collectors.joining(", ")) + ".");
+        }
+        List<String> entregablesRetroactivosSinEvidencia = proyecto.getFases().stream()
+                .flatMap(fase -> fase.getHitos().stream())
+                .flatMap(hito -> hito.getEntregables().stream())
+                .filter(entregable -> Boolean.TRUE.equals(entregable.getRetroactivo()))
+                .filter(entregable -> entregable.getArchivoPdf() == null || entregable.getArchivoPdf().isBlank())
+                .map(Entregable::getNombre)
+                .toList();
+        if (!entregablesRetroactivosSinEvidencia.isEmpty()) {
+            throw new BadRequestException("No se puede completar el proyecto: faltan soportes PDF en los entregables retroactivos "
+                    + String.join(", ", entregablesRetroactivosSinEvidencia) + ".");
+        }
+
         proyecto.completarInformacionInicialPorDirector(
                 estadoProyectoConfig(proyecto.calcularEstadoCompletitudInicial().name()));
-
         Proyecto guardado = proyectoRepositoryPort.save(proyecto);
         furagSupport.sincronizarRespuestasFurag(guardado);
         riesgoInicialSupport.crearRiesgosIniciales(guardado, dto.riesgosIniciales());

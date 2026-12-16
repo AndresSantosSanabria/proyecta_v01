@@ -20,13 +20,13 @@ public class Patrocinador {
     @Column(length = 100)
     private String dependencia;
 
-    @Column(length = 150)
+    @Column(length = 300)
     private String entidad;
 
     @Column(name = "proceso_sigc", length = 100)
     private String procesoSigc;
 
-    @Column(length = 150)
+    @Column(length = 300)
     private String procedimiento;
 
     public Patrocinador() {

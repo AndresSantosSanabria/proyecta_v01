@@ -10,7 +10,7 @@ const DEFAULTS = {
   post_due_interval_days: '7',
   specific_override_dates: '',
   allowed_extensions: 'pdf,pptx',
-  max_size_mb: '20',
+  max_size_mb: '45',
   login_modal_delay_ms: '1200',
   enabled: 'true',
   min_project_age_months: '3',
@@ -274,16 +274,9 @@ const AdvanceReportConfigPanel = () => {
             <span className="arp-hint">Separadas por coma.</span>
           </div>
           <div className="arp-field">
-            <label htmlFor="arp-max-size-mb">Tamano maximo (MB)</label>
-            <input
-              id="arp-max-size-mb"
-              type="number"
-              min="1"
-              max="100"
-              value={settings.max_size_mb}
-              onChange={(e) => handleChange('max_size_mb', e.target.value)}
-            />
-            <span className="arp-hint">Limite en megabytes por archivo.</span>
+            <span className="arp-label">Tamano maximo por archivo</span>
+            <strong>45 MB</strong>
+            <span className="arp-hint">Este limite aplica de forma estandar a todos los documentos del sistema.</span>
           </div>
           <div className="arp-field">
             <label htmlFor="arp-login-modal-delay-ms">Delay del modal de login (ms)</label>

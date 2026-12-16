@@ -19,10 +19,10 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class FileStorageServiceImpl implements IStorageProvider {
@@ -73,7 +73,10 @@ public class FileStorageServiceImpl implements IStorageProvider {
     public String storeFile(MultipartFile file, String subDirectory, String fileName) {
         String originalFileName = sanitizeFileName(Objects.requireNonNull(file.getOriginalFilename()));
         String extension = extractExtension(originalFileName);
-        String targetFileName = fileName + extension;
+        // El nombre suministrado por el usuario solo se conserva como metadato
+        // en la entidad correspondiente. Nunca se usa como nombre en disco.
+        // De este modo no hay path traversal ni sobrescritura entre cargas.
+        String targetFileName = UUID.randomUUID() + extension;
 
         if (targetFileName.contains("..")) {
             throw new BadRequestException("Nombre de archivo invalido: contiene secuencia de ruta prohibida.");
@@ -91,7 +94,7 @@ public class FileStorageServiceImpl implements IStorageProvider {
             // CWE-404: cerrar el stream del multipart (try-with-resources); si
             // Files.copy falla a mitad, el file descriptor queda liberado.
             try (java.io.InputStream in = file.getInputStream()) {
-                Files.copy(in, targetLocation, StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(in, targetLocation);
             }
             return targetFileName;
         } catch (IOException ex) {
@@ -189,7 +192,9 @@ public class FileStorageServiceImpl implements IStorageProvider {
 
         if (file.getSize() > maxSizeBytes) {
             long maxSizeMB = maxSizeBytes / (1024 * 1024);
-            throw new BadRequestException("El archivo excede el tamano maximo permitido de " + maxSizeMB + " MB.");
+            throw new BadRequestException("El archivo \"" + sanitizeFileName(file.getOriginalFilename())
+                    + "\" pesa " + formatFileSize(file.getSize())
+                    + " y el maximo permitido es " + maxSizeMB + " MB.");
         }
 
         String mimeType = resolveMimeType(file);
@@ -366,6 +371,10 @@ public class FileStorageServiceImpl implements IStorageProvider {
             return fileName.substring(dotIndex).toLowerCase();
         }
         return "";
+    }
+
+    private String formatFileSize(long sizeBytes) {
+        return String.format(java.util.Locale.ROOT, "%.2f MB", sizeBytes / (1024d * 1024d));
     }
 
     private String resolveMimeType(MultipartFile file) {

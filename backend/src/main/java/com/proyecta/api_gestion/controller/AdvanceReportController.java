@@ -221,7 +221,7 @@ public class AdvanceReportController {
         settings.put("post_due_interval_days", systemParameterService.getString(SystemParameterKeys.ADVANCE_REPORT_POST_DUE_INTERVAL_DAYS, "7"));
         settings.put("specific_override_dates", systemParameterService.getString(SystemParameterKeys.ADVANCE_REPORT_SPECIFIC_OVERRIDE_DATES, ""));
         settings.put("allowed_extensions", systemParameterService.getString(SystemParameterKeys.ADVANCE_REPORT_ALLOWED_EXTENSIONS, "pdf,pptx"));
-        settings.put("max_size_mb", systemParameterService.getString(SystemParameterKeys.ADVANCE_REPORT_MAX_SIZE_MB, "20"));
+        settings.put("max_size_mb", "45");
         settings.put("login_modal_delay_ms", systemParameterService.getString(SystemParameterKeys.ADVANCE_REPORT_LOGIN_MODAL_DELAY_MS, "1200"));
         settings.put("enabled", systemParameterService.getString(SystemParameterKeys.ADVANCE_REPORT_ENABLED, "true"));
         settings.put("min_project_age_months", systemParameterService.getString(SystemParameterKeys.ADVANCE_REPORT_MIN_PROJECT_AGE_MONTHS, "3"));
@@ -244,7 +244,6 @@ public class AdvanceReportController {
         updateIfPresent(SystemParameterKeys.ADVANCE_REPORT_POST_DUE_INTERVAL_DAYS, settings.get("post_due_interval_days"));
         updateIfPresent(SystemParameterKeys.ADVANCE_REPORT_SPECIFIC_OVERRIDE_DATES, settings.get("specific_override_dates"));
         updateIfPresent(SystemParameterKeys.ADVANCE_REPORT_ALLOWED_EXTENSIONS, settings.get("allowed_extensions"));
-        updateIfPresent(SystemParameterKeys.ADVANCE_REPORT_MAX_SIZE_MB, settings.get("max_size_mb"));
         updateIfPresent(SystemParameterKeys.ADVANCE_REPORT_LOGIN_MODAL_DELAY_MS, settings.get("login_modal_delay_ms"));
         updateIfPresent(SystemParameterKeys.ADVANCE_REPORT_ENABLED, settings.get("enabled"));
         updateIfPresent(SystemParameterKeys.ADVANCE_REPORT_MIN_PROJECT_AGE_MONTHS, settings.get("min_project_age_months"));
@@ -345,7 +344,7 @@ public class AdvanceReportController {
                 .filter(s -> !s.isEmpty())
                 .map(String::toLowerCase)
                 .collect(java.util.stream.Collectors.toCollection(HashSet::new));
-        long maxSizeBytes = systemParameterService.getLong(SystemParameterKeys.ADVANCE_REPORT_MAX_SIZE_MB, 20) * 1024 * 1024;
+        long maxSizeBytes = 45L * 1024 * 1024;
 
         String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "sin_nombre";
         String ext = extractExtension(originalFilename);
@@ -354,8 +353,9 @@ public class AdvanceReportController {
                     + ". Permitidas: " + allowedExtensions));
         }
         if (file.getSize() > maxSizeBytes) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("El archivo supera el tamaño máximo permitido de "
-                    + (maxSizeBytes / 1024 / 1024) + " MB."));
+            return ResponseEntity.badRequest().body(ApiResponse.error("El archivo \"" + originalFilename + "\" pesa "
+                    + String.format(Locale.ROOT, "%.2f MB", file.getSize() / (1024d * 1024d))
+                    + " y el máximo permitido es 45 MB."));
         }
         // CWE-434: validar magic bytes reales, no solo el Content-Type declarado por el cliente.
         validateMagicBytes(file, ext);

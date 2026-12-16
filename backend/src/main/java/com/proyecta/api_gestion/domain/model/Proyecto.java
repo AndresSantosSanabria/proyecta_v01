@@ -24,7 +24,7 @@ public class Proyecto {
     @Column(nullable = false, length = 300)
     private String nombre;
 
-    @Column(length = 200)
+    @Column(length = 300)
     private String dependencia;
 
     @Column(name = "director_nombre", length = 120)

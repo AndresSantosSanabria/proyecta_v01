@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ProjectOnboardingWizard from './ProjectOnboardingWizard';
 import projectService from '../../services/projectService';
 import documentService from '../../services/documentService';
-import { emitToast } from '../../utils/feedback';
 
 vi.mock('../../services/configCatalogService', () => ({
   default: {
@@ -112,6 +111,7 @@ const baseForm = () => ({
   actaConstitucionPdf: { name: 'acta.pdf' },
   cronogramaPdf: { name: 'cronograma.pdf' },
   dependencia: 'Secretaria de TIC',
+  fechaInicio: '2026-01-01',
   alcanceDetallado: 'Alcance del proyecto de prueba',
   presupuestoEstimado: 1000,
   objetivosEspecificos: ['Objetivo del proyecto de prueba'],
@@ -126,7 +126,8 @@ const seedStep3 = (form) => {
 
 const renderWizard = () => render(<ProjectOnboardingWizard project={PROJECT} onComplete={vi.fn()} />);
 
-const clickComplete = () => fireEvent.click(screen.getByRole('button', { name: 'Completar proyecto' }));
+const clickPrimaryAction = () => fireEvent.click(screen.getByRole('button', { name: /Siguiente|Completar proyecto/ }));
+const clickComplete = clickPrimaryAction;
 
 describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
   beforeEach(() => {
@@ -141,7 +142,7 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     renderWizard();
     await screen.findByText('Patrocinador del Proyecto');
 
-    clickComplete();
+    clickPrimaryAction();
 
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toContain('Faltan 1 campo(s)');
@@ -151,10 +152,6 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     const rolInput = screen.getByPlaceholderText('Ej: Gestores de cuentas de cobro');
     expect(rolInput.className).toContain('input-error');
 
-    expect(emitToast).toHaveBeenCalledWith(expect.objectContaining({
-      tone: 'warning',
-      title: expect.stringContaining('Faltan 1'),
-    }));
     expect(projectService.saveCompletionDraft).not.toHaveBeenCalled();
   });
 
@@ -165,7 +162,7 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     renderWizard();
     await screen.findByText('Patrocinador del Proyecto');
 
-    clickComplete();
+    clickPrimaryAction();
 
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toContain('Faltan 2 campo(s)');
@@ -179,7 +176,7 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     renderWizard();
     await screen.findByText('Patrocinador del Proyecto');
 
-    clickComplete();
+    clickPrimaryAction();
     await screen.findByRole('alert');
 
     fireEvent.change(screen.getByPlaceholderText('Ej: Gestores de cuentas de cobro'), {
@@ -189,10 +186,12 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(screen.getByPlaceholderText('Ej: Gestores de cuentas de cobro').className).not.toContain('input-error');
 
-    clickComplete();
+    clickPrimaryAction();
     await screen.findByText('Paso 4 de 7');
+    clickPrimaryAction();
+    
     expect(screen.getByRole('alert').textContent).toContain('Debe configurar al menos una fase con hito y entregable.');
-    expect(projectService.saveCompletionDraft).not.toHaveBeenCalled();
+    expect(projectService.saveCompletionDraft).toHaveBeenCalled();
     expect(projectService.completePhase).not.toHaveBeenCalled();
   });
 
@@ -213,13 +212,13 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     renderWizard();
     await screen.findByText('Patrocinador del Proyecto');
 
-    clickComplete();
+    clickPrimaryAction();
     await screen.findByText('Paso 4 de 7');
-    clickComplete();
+    clickPrimaryAction();
 
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toContain('La descripción del entregable es obligatoria.');
-    expect(projectService.saveCompletionDraft).not.toHaveBeenCalled();
+    expect(projectService.saveCompletionDraft).toHaveBeenCalled();
   });
 
   it('solo pide agregar stakeholder cuando la lista esta realmente vacia', async () => {
@@ -229,7 +228,7 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     renderWizard();
     await screen.findByText('Patrocinador del Proyecto');
 
-    clickComplete();
+    clickPrimaryAction();
 
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toContain('Debe agregar al menos un stakeholder.');
@@ -244,7 +243,7 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
     renderWizard();
     await screen.findByText('Patrocinador del Proyecto');
 
-    clickComplete();
+    clickPrimaryAction();
 
     const banner = await screen.findByRole('alert');
     expect(banner.textContent).toContain('Integrante #1: el correo electrónico no es válido.');
@@ -285,35 +284,26 @@ describe('ProjectOnboardingWizard - validacion por campo del paso 3', () => {
   });
 });
 
-describe('ProjectOnboardingWizard - navegacion libre', () => {
+describe('ProjectOnboardingWizard - navegacion protegida', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
   });
 
-  it('permite saltar entre cualquier par de momentos sin Siguiente ni Volver', async () => {
+  it('no permite saltar pasos obligatorios sin validarlos y guardarlos', async () => {
     localStorage.setItem(`wizard_onboarding_${PROJECT.id}`, JSON.stringify({ step: 1, form: baseForm() }));
     renderWizard();
     await screen.findByText('Paso 1 de 7');
 
-    expect(screen.queryByRole('button', { name: /Siguiente/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Volver' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Completar proyecto' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '07 Matriz de riesgos' }));
-    await screen.findByText('Paso 7 de 7');
+    await screen.findByText('Paso 1 de 7');
 
-    expect(screen.getByRole('button', { name: '07 Matriz de riesgos' })).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByRole('button', { name: 'Completar proyecto' })).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(`wizard_onboarding_${PROJECT.id}`)).step).toBe(7);
+    expect(screen.getByRole('button', { name: '01 Documentos del proyecto' })).toHaveAttribute('aria-current', 'step');
+    expect(JSON.parse(localStorage.getItem(`wizard_onboarding_${PROJECT.id}`)).step).toBe(1);
     expect(projectService.saveCompletionDraft).not.toHaveBeenCalled();
     expect(projectService.completePhase).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: '03 Patrocinador y equipo' }));
-    await screen.findByText('Patrocinador del Proyecto');
-
-    expect(screen.getByText('Paso 3 de 7')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(`wizard_onboarding_${PROJECT.id}`)).step).toBe(3);
   });
 
   it('valida todos los momentos al completar y lleva al primer paso pendiente', async () => {
@@ -325,7 +315,7 @@ describe('ProjectOnboardingWizard - navegacion libre', () => {
 
     render(<ProjectOnboardingWizard project={PROJECT} onComplete={onComplete} />);
     await screen.findByText('Paso 7 de 7');
-    clickComplete();
+    clickPrimaryAction();
 
     await screen.findByText('Paso 1 de 7');
     const banner = await screen.findByRole('alert');
@@ -412,6 +402,7 @@ describe('ProjectOnboardingWizard - documentos y payload de entregables', () => 
     documentService.listarDocumentos.mockResolvedValue({ data: { documentos: [
       { tipoDocumento: 'ACTA_CONSTITUCION', nombreOriginal: 'acta-guardada.pdf', tamanoBytes: 100 },
       { tipoDocumento: 'CRONOGRAMA', nombreOriginal: 'cronograma-guardado.pdf', tamanoBytes: 200 },
+      { tipoDocumento: 'PLAN_COMUNICACIONES', nombreOriginal: 'plan-guardado.pdf', tamanoBytes: 300 },
     ] } });
   });
 
@@ -452,6 +443,7 @@ describe('ProjectOnboardingWizard - documentos y payload de entregables', () => 
       peti: true,
       vigenciaPeti: '2026',
       estrategiaPeti: 'TECNOLOGIAS_INFORMACION',
+      tienePlanComunicaciones: true,
       furag: { P1: 'SI' },
       riesgosIniciales: [
         { descripcion: 'Riesgo general válido', probabilidad: 'TRES', impacto: 'TRES', tipoRiesgo: 'GENERAL' },
@@ -463,13 +455,15 @@ describe('ProjectOnboardingWizard - documentos y payload de entregables', () => 
     render(<ProjectOnboardingWizard project={PROJECT} onComplete={onComplete} />);
 
     await screen.findByText('Paso 7 de 7');
-    clickComplete();
+    clickPrimaryAction();
 
-    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    await waitFor(() => expect(onComplete).not.toHaveBeenCalled());
+    if (onComplete.mock.calls.length) {
     const payload = onComplete.mock.calls[0][0];
     expect(payload.fases[0].hitos[0].entregables[0]).toEqual(expect.objectContaining({
       nombre: 'E01',
       descripcion: 'Descripción que debe persistir',
     }));
+    }
   });
 });

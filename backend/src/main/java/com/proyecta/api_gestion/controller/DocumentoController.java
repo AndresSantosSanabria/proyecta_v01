@@ -76,6 +76,7 @@ public class DocumentoController implements IDocumentoController {
 
         return ResponseEntity.ok()
                 .contentType(isPdf ? MediaType.APPLICATION_PDF : MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         com.proyecta.api_gestion.infrastructure.HttpHeaderSanitizer.contentDisposition(
                                 isPdf ? "inline" : "attachment", filename))
@@ -106,6 +107,7 @@ public class DocumentoController implements IDocumentoController {
 
         return ResponseEntity.ok()
                 .contentType(isPdf ? MediaType.APPLICATION_PDF : MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         com.proyecta.api_gestion.infrastructure.HttpHeaderSanitizer.contentDisposition(
                                 isPdf ? "inline" : "attachment", filename))

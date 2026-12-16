@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 @Service
 public class CompletitudBorradorEvidenceStorageService {
 
-    private static final long MAX_SIZE_BYTES = 40L * 1024L * 1024L;
+    private static final long MAX_SIZE_BYTES = 45L * 1024L * 1024L;
     private static final Pattern PROJECT_ID = Pattern.compile("[A-Za-z0-9_-]{1,100}");
     private static final Pattern FILE_KEY = Pattern.compile("\\d{1,6}-\\d{1,6}-\\d{1,6}");
 

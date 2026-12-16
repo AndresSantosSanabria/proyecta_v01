@@ -24,7 +24,7 @@ spring.datasource.password=${DB_PASSWORD}
 spring.datasource.driverClassName=org.postgresql.Driver
 
 # JPA / Hibernate Properties
-spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
+# Hibernate detecta automáticamente el dialecto a partir de la conexión JDBC.
 # Estrategia DDL configurable por variable de entorno (DB_DDL_AUTO).
 # Con Flyway activo el valor correcto es 'validate': Hibernate SOLO verifica que el
 # esquema coincide con las entidades. NO usar 'update' junto a Flyway porque Hibernate
@@ -116,7 +116,7 @@ server.tomcat.connection-timeout=10000
 
 # Multipart File Upload
 spring.servlet.multipart.enabled=true
-spring.servlet.multipart.max-file-size=${MAX_FILE_SIZE:50MB}
+spring.servlet.multipart.max-file-size=${MAX_FILE_SIZE:45MB}
 spring.servlet.multipart.max-request-size=${MAX_REQUEST_SIZE:200MB}
 spring.servlet.multipart.file-size-threshold=2MB
 

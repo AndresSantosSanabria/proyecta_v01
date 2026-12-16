@@ -136,6 +136,20 @@ public class ProyectoController implements com.proyecta.api_gestion.controller.i
         String username = identityExtractor.resolveUsername(authentication);
         return ResponseEntity.ok(ApiResponse.success(
                 proyectoService.completarInformacionInicial(id, dto, username),
+                "Informacion inicial guardada. Pendiente cargar los soportes requeridos."
+        ));
+    }
+
+    @Override
+    @PutMapping("/{id}/confirmar-completitud-inicial")
+    @PreAuthorize("@proyectoSecurity.canCompleteInitialRegistration(#id, authentication)")
+    public ResponseEntity<ApiResponse<ProyectoResponseDTO>> confirmarInformacionInicial(
+            @PathVariable("id") String id,
+            @Valid @RequestBody ProyectoCompletarInformacionDTO dto,
+            Authentication authentication) {
+        String username = identityExtractor.resolveUsername(authentication);
+        return ResponseEntity.ok(ApiResponse.success(
+                proyectoService.confirmarInformacionInicial(id, dto, username),
                 "Informacion inicial completada exitosamente"
         ));
     }

@@ -18,7 +18,7 @@ public class InAppNotification {
     @JoinColumn(name = "recipient_user_id", nullable = false)
     private SeguridadUsuario recipient;
 
-    @Column(nullable = false, length = 200)
+    @Column(nullable = false, length = 500)
     private String title;
 
     @Column(columnDefinition = "TEXT", nullable = false)

@@ -470,6 +470,11 @@ const ProjectClosurePage = () => {
           setDownloadingActa(false);
         }
       } else {
+        // Una solicitud aprobada en una versión anterior puede fallar al
+        // cerrar si se eliminó una evidencia. El backend la devuelve a
+        // PENDIENTE para que el Gestor la revise de nuevo.
+        setCierreSolicitado(true);
+        setCierreEstado('PENDIENTE');
         setError(response.errorBanner || response.message || 'Ocurrió un error al procesar el cierre.');
       }
     } catch (err) {
@@ -503,8 +508,15 @@ const ProjectClosurePage = () => {
   const isDirector = hasRole('DIRECTOR_PROYECTO');
   const canRequestClosure = isDirector && permCierreSolicitar && summaryData.puedeCerrar && !isClosed && !cierreSolicitado;
   const canReviewClosure = permCierreAprobar && cierreSolicitado && cierreEstado === 'PENDIENTE' && !isClosed;
-  const canExtraordinaryClosure = permCierreExtraordinario && !isClosed && summaryData.estado !== 'FINALIZADO';
-  const canDownloadActa = isAprobado || isClosed;
+  // Una solicitud de cierre pendiente debe resolverse por el flujo normal;
+  // el cierre extraordinario no debe competir con esa decisión.
+  const canExtraordinaryClosure = permCierreExtraordinario
+    && !cierreSolicitado
+    && !isClosed
+    && summaryData.estado !== 'FINALIZADO';
+  // El acta solo existe como documento oficial cuando el cierre ya se completó.
+  // Una aprobación es una autorización para cerrar, no un cierre ejecutado.
+  const canDownloadActa = isClosed;
   const missingQuestionIds = new Set((missingQuestions || []).map((q) => q.id));
 
   const isEditableClosureField = (campo) => {

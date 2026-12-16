@@ -5,9 +5,12 @@ import SpellCheckerTextarea from '../../../common/SpellCheckerTextarea';
 import SpellCheckerInput from '../../../common/SpellCheckerInput';
 import { AutocompleteSelect } from '../../../common/AutocompleteSelect';
 
+const MAX_PATROCINADOR_TEXT_LENGTH = 300;
+
 const Paso2PatrocinadorEquipo = ({ data, onChange, errors }) => {
   const [rolesEquipo, setRolesEquipo] = useState([]);
   const [patrocinadores, setPatrocinadores] = useState([]);
+  const [lengthErrors, setLengthErrors] = useState({});
 
   useEffect(() => {
     const loadRoles = async () => {
@@ -32,6 +35,17 @@ const Paso2PatrocinadorEquipo = ({ data, onChange, errors }) => {
 
   const handlePatrocinador = (field, value) => {
     onChange({ patrocinador: { ...(data.patrocinador || {}), [field]: value } });
+  };
+
+  const limitText = (errorKey, value, onValidValue) => {
+    const exceedsLimit = value.length > MAX_PATROCINADOR_TEXT_LENGTH;
+    setLengthErrors((current) => ({
+      ...current,
+      [errorKey]: exceedsLimit
+        ? `Excedió el límite de ${MAX_PATROCINADOR_TEXT_LENGTH} caracteres. El texto fue ajustado automáticamente.`
+        : '',
+    }));
+    onValidValue(value.slice(0, MAX_PATROCINADOR_TEXT_LENGTH));
   };
 
   const handleNombrePatrocinador = (value) => {
@@ -117,19 +131,28 @@ const Paso2PatrocinadorEquipo = ({ data, onChange, errors }) => {
         <div className="form-group">
           <label className="form-label">Proceso SIGC</label>
           <SpellCheckerInput
-            className="form-input"
+            className={`form-input ${errors.patrocinadorProcesoSigc ? 'input-error' : ''}`}
             value={data.patrocinador?.procesoSigc || ''}
             onChange={(e) => handlePatrocinador('procesoSigc', e.target.value)}
           />
+          {errors.patrocinadorProcesoSigc && <span className="error-text">{errors.patrocinadorProcesoSigc}</span>}
         </div>
 
         <div className="form-group">
           <label className="form-label">Procedimiento SIGC</label>
           <SpellCheckerInput
-            className="form-input"
+            className={`form-input ${lengthErrors.procedimientoSigc || errors.patrocinadorProcedimientoSigc ? 'input-error' : ''}`}
             value={data.patrocinador?.procedimientoSigc || ''}
-            onChange={(e) => handlePatrocinador('procedimientoSigc', e.target.value)}
+            onChange={(e) => limitText(
+              'procedimientoSigc',
+              e.target.value,
+              (value) => handlePatrocinador('procedimientoSigc', value),
+            )}
           />
+          <span className="help-text">{(data.patrocinador?.procedimientoSigc || '').length}/{MAX_PATROCINADOR_TEXT_LENGTH} caracteres</span>
+          {(lengthErrors.procedimientoSigc || errors.patrocinadorProcedimientoSigc) && (
+            <span className="error-text">{lengthErrors.procedimientoSigc || errors.patrocinadorProcedimientoSigc}</span>
+          )}
         </div>
       </div>
 
@@ -177,13 +200,21 @@ const Paso2PatrocinadorEquipo = ({ data, onChange, errors }) => {
               {errors[`integrante_${i}_rol`] && <span className="error-text">{errors[`integrante_${i}_rol`]}</span>}
             </div>
             <div className="form-group">
-              <label className="form-label">Dependencia</label>
+              <label className="form-label">Dependencia / entidad</label>
               <SpellCheckerInput
-                className="form-input"
+                className={`form-input ${lengthErrors[`integrante_${i}_dependencia`] || errors[`integrante_${i}_dependencia`] ? 'input-error' : ''}`}
                 value={miembro.dependencia || ''}
-                onChange={(e) => handleIntegranteChange(i, 'dependencia', e.target.value)}
+                onChange={(e) => limitText(
+                  `integrante_${i}_dependencia`,
+                  e.target.value,
+                  (value) => handleIntegranteChange(i, 'dependencia', value),
+                )}
                 placeholder="Dependencia o área"
               />
+              <span className="help-text">{(miembro.dependencia || '').length}/{MAX_PATROCINADOR_TEXT_LENGTH} caracteres</span>
+              {(lengthErrors[`integrante_${i}_dependencia`] || errors[`integrante_${i}_dependencia`]) && (
+                <span className="error-text">{lengthErrors[`integrante_${i}_dependencia`] || errors[`integrante_${i}_dependencia`]}</span>
+              )}
             </div>
             <div className="form-group">
               <label className="form-label">Teléfono *</label>

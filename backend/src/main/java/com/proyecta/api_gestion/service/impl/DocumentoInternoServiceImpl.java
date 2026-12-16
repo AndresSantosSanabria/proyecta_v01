@@ -40,7 +40,7 @@ public class DocumentoInternoServiceImpl implements IDocumentoInternoService {
 
     private static final Logger logger = LoggerFactory.getLogger(DocumentoInternoServiceImpl.class);
 
-    private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
+    private static final long MAX_FILE_SIZE = 45L * 1024 * 1024;
     private static final Set<String> ALLOWED_MIME_TYPES = Set.of("application/pdf");
     private static final String STORAGE_SUBDIR = "documentos-internos";
     static final DateTimeFormatter CODIGO_SLOT = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH:mm");

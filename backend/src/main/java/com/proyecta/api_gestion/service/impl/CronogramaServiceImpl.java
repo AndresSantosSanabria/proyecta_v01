@@ -177,8 +177,11 @@ public class CronogramaServiceImpl implements CronogramaService {
             throw new BadRequestException("El archivo no es un PDF válido.");
         }
 
-        if (file.getSize() > 20 * 1024 * 1024) { // 20MB limit as per spec
-            throw new BadRequestException("El archivo supera el tamaño permitido de 20MB.");
+        long maxSizeBytes = 45L * 1024 * 1024;
+        if (file.getSize() > maxSizeBytes) {
+            throw new BadRequestException("El archivo \"" + file.getOriginalFilename() + "\" pesa "
+                    + String.format(java.util.Locale.ROOT, "%.2f MB", file.getSize() / (1024d * 1024d))
+                    + " y el maximo permitido es 45 MB.");
         }
 
         String fileName = "cronograma_" + normalizedProjectId;

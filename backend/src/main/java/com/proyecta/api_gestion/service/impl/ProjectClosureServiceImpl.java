@@ -5,6 +5,7 @@ import com.proyecta.api_gestion.config.PublicUrlProperties;
 import com.proyecta.api_gestion.dto.avance.ProyectoAvanceResponseDTO;
 import com.proyecta.api_gestion.dto.cierre.CierreProyectoRequest;
 import com.proyecta.api_gestion.dto.cierre.CierreProyectoResponse;
+import com.proyecta.api_gestion.domain.exception.BadRequestException;
 import com.proyecta.api_gestion.domain.exception.ResourceNotFoundException;
 import com.proyecta.api_gestion.domain.model.ActaCierre;
 import com.proyecta.api_gestion.domain.model.Entregable;
@@ -130,8 +131,19 @@ public class ProjectClosureServiceImpl implements ProjectClosureService {
             return CierreProyectoResponse.error(MSG_PROYECTO_YA_CERRADO);
         }
 
-        closureValidator.validarCierre(projectId);
-        closureValidator.validarDatosActa(projectId);
+        try {
+            closureValidator.validarCierre(projectId);
+            closureValidator.validarDatosActa(projectId);
+        } catch (BadRequestException validationError) {
+            // Recupera solicitudes aprobadas por versiones anteriores que no
+            // validaban antes de aprobar; deben regresar a revisión, no
+            // aparentar que el proyecto ya fue cerrado.
+            if ("APROBADO".equalsIgnoreCase(proyecto.getCierreEstado())) {
+                proyecto.setCierreEstado("PENDIENTE");
+                proyectoRepositoryPort.save(proyecto);
+            }
+            return CierreProyectoResponse.error(validationError.getMessage());
+        }
 
         if (request == null) {
             request = buildRequestFromSavedAnswers(projectId);
@@ -317,6 +329,12 @@ public class ProjectClosureServiceImpl implements ProjectClosureService {
             return CierreProyectoResponse.error("No hay una solicitud de cierre pendiente de revision para este proyecto.");
         }
 
+        // La aprobación solo puede registrarse cuando el proyecto ya cumple
+        // todas las condiciones del cierre normal. Así se evita dejarlo en
+        // estado APROBADO si después el cierre definitivo va a fallar.
+        closureValidator.validarCierre(projectId);
+        closureValidator.validarDatosActa(projectId);
+
         String actorUsername = identityExtractor.resolveUsername(authentication);
         LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
         proyecto.setCierreEstado("APROBADO");
@@ -435,9 +453,11 @@ public class ProjectClosureServiceImpl implements ProjectClosureService {
     @Override
     @Transactional
     public Resource descargarActaCierre(String projectId) {
-        Resource draftDocx = generarBorradorDocxSiExiste(projectId);
-        if (draftDocx != null) {
-            return draftDocx;
+        Proyecto proyecto = proyectoRepositoryPort.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException(MSG_PROYECTO_NO_ENCONTRADO + projectId));
+
+        if (!proyecto.esEstadoTerminal()) {
+            throw new BadRequestException("El acta de cierre estará disponible para descarga cuando el proyecto se haya cerrado correctamente.");
         }
 
         ActaCierre acta = actaCierreRepositoryPort.findByProyectoId(projectId).orElse(null);

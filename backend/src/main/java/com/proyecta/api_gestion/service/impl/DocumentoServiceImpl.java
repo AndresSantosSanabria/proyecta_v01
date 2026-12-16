@@ -47,7 +47,7 @@ import java.util.stream.Collectors;
 @Service
 public class DocumentoServiceImpl implements IDocumentoService {
 
-    private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
+    private static final long MAX_FILE_SIZE = 45L * 1024 * 1024;
     private static final Set<String> ALLOWED_MIME_TYPES = Set.of(
             "application/pdf",
             "image/png",

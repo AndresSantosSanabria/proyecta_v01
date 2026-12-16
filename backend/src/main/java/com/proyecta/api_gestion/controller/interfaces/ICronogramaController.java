@@ -31,7 +31,7 @@ public interface ICronogramaController {
     ResponseEntity<ApiResponse<CronogramaResponseDTO>> obtenerCronograma(
             @Parameter(description = "ID del proyecto", required = true) @PathVariable String proyectoId);
 
-    @Operation(summary = "EP-CRON-02 · Cargar o reemplazar el PDF del cronograma", description = "Cargar o reemplazar el PDF del cronograma (max 20MB).")
+    @Operation(summary = "EP-CRON-02 · Cargar o reemplazar el PDF del cronograma", description = "Cargar o reemplazar el PDF del cronograma (max 45MB).")
     @ApiResponses(value = {
         @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "201",

@@ -17,6 +17,7 @@ public interface ProyectoService {
     String obtenerSiguienteCodigo();
     ProyectoCompletionStatusDTO obtenerEstadoCompletitud(String id, String username);
     ProyectoResponseDTO completarInformacionInicial(String id, ProyectoCompletarInformacionDTO dto, String username);
+    ProyectoResponseDTO confirmarInformacionInicial(String id, ProyectoCompletarInformacionDTO dto, String username);
     ProyectoResponseDTO actualizarProyecto(String id, ProyectoUpdateDTO dto, Authentication authentication);
     void eliminarProyecto(String id, Authentication authentication);
     ProyectoResumenDTO obtenerResumen(String id);

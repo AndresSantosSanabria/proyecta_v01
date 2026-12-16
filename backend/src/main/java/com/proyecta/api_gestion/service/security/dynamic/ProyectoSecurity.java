@@ -409,6 +409,46 @@ public class ProyectoSecurity {
         return true;
     }
 
+    /**
+     * Autoriza las evidencias temporales de la completitud. Durante el
+     * asistente aplica la regla de completitud; justo después de finalizarlo,
+     * permite leerlas/eliminarlas para convertirlas en evidencias definitivas
+     * mediante el permiso operativo normal. Ambas verificaciones conservan la
+     * asignación al proyecto.
+     */
+    public boolean canAccessCompletionDraftEvidence(String proyectoId, Authentication authentication) {
+        try {
+            if (canCompleteInitialRegistration(proyectoId, authentication)) {
+                return true;
+            }
+        } catch (ForbiddenException _) {
+            // El proyecto puede haber cambiado a estado operativo entre la
+            // finalización y la migración de sus evidencias temporales.
+        }
+
+        try {
+            return canAccessOperational("EVIDENCIA:CARGAR", proyectoId, authentication);
+        } catch (ForbiddenException _) {
+            return false;
+        }
+    }
+
+    /** Permite cargar soportes mientras el proyecto sigue pendiente de completitud. */
+    public boolean canUploadInitialEvidence(String proyectoId, Authentication authentication) {
+        try {
+            if (canCompleteInitialRegistration(proyectoId, authentication)) {
+                return true;
+            }
+        } catch (ForbiddenException _) {
+            // El proyecto ya puede estar operativo; se valida a continuación.
+        }
+        try {
+            return canAccessOperational("EVIDENCIA:CARGAR", proyectoId, authentication);
+        } catch (ForbiddenException _) {
+            return false;
+        }
+    }
+
     public boolean canReviewEvidence(String proyectoId, Authentication authentication) {
         return reviewGate(proyectoId, authentication, EVIDENCE_REVIEW_ROLE_CODES,
                 "Solo el Gestor de Proyectos puede aprobar u observar evidencias.",
@@ -530,42 +570,7 @@ public class ProyectoSecurity {
     }
 
     public boolean canManageProjectStructure(String proyectoId, Authentication authentication) {
-        if (isAdmin(authentication)) {
-            return true;
-        }
-
-        String username = identityExtractor.resolveUsername(authentication);
-        if (username == null || username.isBlank()) {
-            throw new ForbiddenException("No fue posible identificar el usuario autenticado.");
-        }
-
-        Set<String> roleCodes = resolveEffectiveRoleCodes(authentication);
-        boolean allowedRole = roleCodes.stream().anyMatch(PROJECT_STRUCTURE_EDITOR_ROLE_CODES::contains);
-        if (!allowedRole) {
-            throw new ForbiddenException("Solo el Gestor TIC, el Gestor de Proyectos o el Director asignado pueden modificar la estructura del proyecto.");
-        }
-
-        Set<String> effectivePermissions = permisoUsuarioService.getEffectivePermissions(username);
-        String normalizedPermission = normalize("PROYECTO:EDITAR");
-        boolean hasPermission = effectivePermissions.stream()
-                .map(this::normalize)
-                .anyMatch(normalizedPermission::equals);
-        boolean isAssignedDirector = roleCodes.contains(DIRECTOR_PROYECTO) && !isTransversal(roleCodes);
-
-        if (!hasPermission && !isAssignedDirector) {
-            throw new ForbiddenException("El usuario no posee el permiso funcional requerido: " + normalizedPermission);
-        }
-
-        if (isTransversal(roleCodes) || proyectoId == null || proyectoId.isBlank()) {
-            return true;
-        }
-
-        if (!catalogCacheService.isAssignedToProject(username, proyectoId)) {
-            throw new ForbiddenException(MSG_NO_ASIGNADO);
-        }
-
-        assertOperationalProjectReady(proyectoId, authentication);
-        return true;
+        throw new ForbiddenException("La estructura del proyecto queda bloqueada después de iniciar el proyecto y no puede modificarse.");
     }
 
     public boolean canChangeDescription(String proyectoId, Authentication authentication) {

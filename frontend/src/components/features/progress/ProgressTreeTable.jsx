@@ -57,7 +57,6 @@ const getDiasAtraso = (ent) => ent.diasAtraso ?? ent.atraso ?? null;
 const getEstadoRevision = (ent) => String(ent.estadoCodigo || ent.estado || '').toUpperCase();
 const getObservacionRevision = (ent) => ent.observacionRevision || ent.observacion_revision || ent.observacion || '';
 
-const unwrapApiData = (value) => value?.data?.data ?? value?.data ?? value ?? null;
 const hasPersistentId = (item) => Boolean(item?.id || item?.faseId || item?.hitoId || item?.entregableId);
 const getFaseId = (fase) => fase?.faseId || fase?.id;
 const getHitoId = (hito) => hito?.hitoId || hito?.id;
@@ -120,27 +119,6 @@ const compareHitosBySequence = (left, right) => {
 
 const sortHitosBySequence = (hitos = []) => [...hitos].sort(compareHitosBySequence);
 
-const normalizeHierarchyForEditor = (source = []) => source.map((fase) => ({
-  id: getFaseId(fase),
-  nombre: fase.nombre || '',
-  descripcion: fase.descripcion || '',
-  ponderacion: fase.ponderacion ?? '',
-  hitos: sortHitosBySequence(fase.hitos || []).map((hito) => ({
-    id: getHitoId(hito),
-    nombre: hito.nombre || '',
-    descripcion: hito.descripcion || '',
-    ponderacion: hito.ponderacion ?? '',
-    entregables: sortEntregablesBySchedule(hito.entregables || []).map((entregable) => ({
-      id: getEntregableId(entregable),
-      nombre: entregable.nombre || '',
-      descripcion: entregable.descripcion || '',
-      ponderacion: entregable.ponderacion ?? '',
-      fechaInicio: entregable.fechaInicio || entregable.fecha_inicio || '',
-      fechaLimite: entregable.fechaLimite || entregable.fechaEntrega || '',
-    })),
-  })),
-}));
-
 const toHierarchyNumber = (value) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -193,16 +171,16 @@ const buildHierarchyValidation = (fases = [], pendingFiles = {}) => {
             errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaInicio`] = 'La fecha de inicio del nuevo entregable es obligatoria.';
           }
           if (!entregable.fechaLimite) {
-            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha de corte del nuevo entregable es obligatoria.';
+            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha límite del nuevo entregable es obligatoria.';
           }
           const esRetroactivo = isRetroactiveDate(entregable.fechaLimite);
           if (entregable.fechaInicio && entregable.fechaLimite && new Date(entregable.fechaLimite) < new Date(entregable.fechaInicio)) {
-            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha de corte debe ser mayor o igual a la fecha de inicio.';
+            errors[`ent_${fIndex}_${hIndex}_${eIndex}_fechaLimite`] = 'La fecha límite debe ser mayor o igual a la fecha de inicio.';
           }
           if (esRetroactivo) {
             const hasFile = Boolean(pendingFiles[`${fIndex}-${hIndex}-${eIndex}`]);
             if (!hasFile) {
-              errors[`ent_${fIndex}_${hIndex}_${eIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha de corte del entregable es anterior a la fecha actual.';
+              errors[`ent_${fIndex}_${hIndex}_${eIndex}_archivo`] = 'Debes adjuntar un archivo de soporte porque la fecha límite del entregable es anterior a la fecha actual.';
             }
           }
         }
@@ -588,8 +566,8 @@ const TreeTableRow = ({
                         <button
                           type="button"
                           className="btn-action-icon"
-                          title="Modificar fecha de corte"
-                          aria-label="Modificar fecha de corte"
+                          title="Modificar fecha límite"
+                          aria-label="Modificar fecha límite"
                           onClick={() => onCambiarFecha(ent)}
                         >
                           <Calendar size={15} />
@@ -631,13 +609,8 @@ const TreeTableRow = ({
   );
 };
 
-const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded, toggleNode, proyectoId, onEvidenceUploaded }) => {
+const ProgressTreeTable = ({ progressData, excelSummary, isExpanded, toggleNode, proyectoId, onEvidenceUploaded }) => {
   const [showEvidenceModal, setShowEvidenceModal] = React.useState(null);
-  const canEditProject = usePermission('PROYECTO:EDITAR');
-  const isProjectClosed = String(projectInfo?.estado || '').toUpperCase() === 'CERRADO';
-  // rules-of-hooks: usePermission nunca puede quedar tras un || cortocircuitado.
-  const canEditStructure = usePermission('PROYECTO:EDITAR_ESTRUCTURA');
-  const canManageHierarchy = (canEditProject || canEditStructure) && !isProjectClosed;
   const [reviewModal, setReviewModal] = React.useState({
     open: false,
     entregableId: null,
@@ -731,42 +704,6 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
   const handleEvidenceSuccess = () => {
     setShowEvidenceModal(null);
     if (onEvidenceUploaded) onEvidenceUploaded();
-  };
-
-  const handleOpenHierarchyModal = async () => {
-    const initialFases = normalizeHierarchyForEditor(projectInfo?.fases || progressData.fases || []);
-    setHierarchyModal({
-      open: true,
-      fases: initialFases,
-      errors: {},
-      error: '',
-      loading: !projectInfo,
-      saving: false,
-      fechaInicioProyecto: projectInfo?.fechaInicio || progressData?.fechaInicio || '',
-      pendingFiles: {},
-    });
-
-    if (projectInfo) return;
-
-    try {
-      const response = await projectService.getById(proyectoId);
-      const project = unwrapApiData(response);
-      setHierarchyModal((current) => ({
-        ...current,
-        fases: normalizeHierarchyForEditor(project?.fases || progressData.fases || []),
-        fechaInicioProyecto: project?.fechaInicio || current.fechaInicioProyecto || '',
-        loading: false,
-      }));
-    } catch (error) {
-      const data = error.response?.data;
-      const msg = data?.detail || data?.message || data?.title || error.message || 'No fue posible cargar la jerarquia actual.';
-      setHierarchyModal((current) => ({
-        ...current,
-        loading: false,
-        error: msg,
-      }));
-      console.error('Hierarchy load error:', error.response?.data || error);
-    }
   };
 
   const handleCloseHierarchyModal = () => {
@@ -1355,18 +1292,6 @@ const ProgressTreeTable = ({ progressData, projectInfo, excelSummary, isExpanded
             </span>
             <span className="corte-date">Fecha de corte: {corte}</span>
           </div>
-        </div>
-        <div className="header-actions">
-          {canManageHierarchy && (
-            <button
-              className="btn-hierarchy-add"
-              type="button"
-              onClick={handleOpenHierarchyModal}
-            >
-              <Pencil size={16} /> Editar estructura
-            </button>
-          )}
-
         </div>
       </div>
 

@@ -435,7 +435,7 @@ const Paso3FasesHitosEntregables = ({
                             )}
                           </div>
                           <div className="form-group">
-                            <label className="form-label" htmlFor={`p3-ent-fechalimite-${fIndex}-${hIndex}-${eIndex}`}>Fecha de corte *</label>
+                            <label className="form-label" htmlFor={`p3-ent-fechalimite-${fIndex}-${hIndex}-${eIndex}`}>Fecha límite *</label>
                             <input
                               id={`p3-ent-fechalimite-${fIndex}-${hIndex}-${eIndex}`}
                               type="date"

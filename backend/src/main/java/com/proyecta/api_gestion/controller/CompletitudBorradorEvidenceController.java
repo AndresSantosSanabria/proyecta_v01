@@ -30,7 +30,7 @@ public class CompletitudBorradorEvidenceController {
     }
 
     @PostMapping(value = "/{fileKey}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("@proyectoSecurity.canCompleteInitialRegistration(#id, authentication)")
+    @PreAuthorize("@proyectoSecurity.canAccessCompletionDraftEvidence(#id, authentication)")
     public ResponseEntity<ApiResponse<EvidenciaCompletitudBorradorDTO>> guardar(
             @PathVariable String id,
             @PathVariable String fileKey,
@@ -42,7 +42,7 @@ public class CompletitudBorradorEvidenceController {
     }
 
     @GetMapping(value = "/{fileKey}", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("@proyectoSecurity.canCompleteInitialRegistration(#id, authentication) or @proyectoSecurity.canAccessOperational('EVIDENCIA:CARGAR', #id, authentication)")
+    @PreAuthorize("@proyectoSecurity.canAccessCompletionDraftEvidence(#id, authentication)")
     public ResponseEntity<Resource> obtener(@PathVariable String id, @PathVariable String fileKey) {
         Resource resource = evidenceStorageService.obtener(id, fileKey);
         return ResponseEntity.ok()
@@ -52,7 +52,7 @@ public class CompletitudBorradorEvidenceController {
     }
 
     @DeleteMapping("/{fileKey}")
-    @PreAuthorize("@proyectoSecurity.canCompleteInitialRegistration(#id, authentication) or @proyectoSecurity.canAccessOperational('EVIDENCIA:CARGAR', #id, authentication)")
+    @PreAuthorize("@proyectoSecurity.canAccessCompletionDraftEvidence(#id, authentication)")
     public ResponseEntity<Void> eliminar(@PathVariable String id, @PathVariable String fileKey) {
         evidenceStorageService.eliminar(id, fileKey);
         return ResponseEntity.noContent().build();
