@@ -23,11 +23,6 @@ const riskService = {
     return data;
   },
 
-  updateRisk: async (proyectoId, riesgoId, payload) => {
-    const { data } = await apiClient.put(`/proyectos/${proyectoId}/riesgos/${riesgoId}`, payload);
-    return data;
-  },
-
   deleteRisk: async (proyectoId, riesgoId) => {
     const { data } = await apiClient.delete(`/proyectos/${proyectoId}/riesgos/${riesgoId}`);
     return data;
@@ -73,9 +68,10 @@ const riskService = {
     return data;
   },
 
-  crearTratamiento: async (proyectoId, riesgoId, comentario, archivos, onUploadProgress) => {
+  crearTratamiento: async (proyectoId, riesgoId, comentario, archivos, onUploadProgress, fechaMitigacion) => {
     const formData = new FormData();
     formData.append('comentario', comentario);
+    if (fechaMitigacion) formData.append('fechaMitigacion', fechaMitigacion);
     if (archivos && archivos.length > 0) {
       Array.from(archivos).forEach((file) => {
         formData.append('archivos', file);

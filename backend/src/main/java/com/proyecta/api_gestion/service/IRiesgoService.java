@@ -16,7 +16,6 @@ public interface IRiesgoService {
     RiesgoListResponseDTO getRisksByProject(String projectId);
     List<MatrizRiesgoDTO> getRiskMatrix();
     RiesgoCreatedResponseDTO createRisk(String projectId, RiesgoRequestDTO requestDto, Authentication authentication);
-    RiesgoResponseDTO updateRisk(String projectId, Integer riesgoId, RiesgoRequestDTO requestDto);
     void deleteRisk(String projectId, Integer riesgoId);
     List<RiesgoSolucionAdjuntoDTO> listarSoluciones(String projectId, Integer riesgoId);
     List<RiesgoSolucionAdjuntoDTO> agregarSoluciones(String projectId, Integer riesgoId, MultipartFile[] archivos);

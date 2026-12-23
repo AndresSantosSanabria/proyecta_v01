@@ -13,10 +13,10 @@ import {
   Trash2,
   X,
   Save,
-  Pencil,
 } from 'lucide-react';
 import riskService from '../../services/riskService';
 import { usePermission } from '../../hooks/usePermission';
+import { useAuthContext } from '../../context/AuthContext';
 import SpellCheckerTextarea from '../../components/common/SpellCheckerTextarea';
 import SpellCheckerInput from '../../components/common/SpellCheckerInput';
 import { AutocompleteSelect } from '../../components/common/AutocompleteSelect';
@@ -97,12 +97,13 @@ const RiesgosPage = () => {
   const params = useParams();
   const proyectoId = (params.codigoProyecto || params.id || '').toUpperCase();
   const canEdit = usePermission('PROYECTO:EDITAR');
+  const { hasRole } = useAuthContext();
+  const canCreate = canEdit && hasRole('DIRECTOR_PROYECTO');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [riskList, setRiskList] = useState([]);
   const [matrix, setMatrix] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [modalOpen, setModalOpen] = useState(false);
   const [solutionModalOpen, setSolutionModalOpen] = useState(false);
@@ -117,7 +118,6 @@ const RiesgosPage = () => {
 
   const closeModal = () => {
     setModalOpen(false);
-    setEditingId(null);
     setForm(emptyForm);
     setEvidencias([]);
   };
@@ -257,8 +257,7 @@ const RiesgosPage = () => {
   }, [riskList]);
 
   const openCreateModal = () => {
-    if (!canEdit) return;
-    setEditingId(null);
+    if (!canCreate) return;
     setForm(emptyForm);
     setModalOpen(true);
   };
@@ -315,23 +314,6 @@ const RiesgosPage = () => {
     }
   };
 
-  const startEdit = (risk) => {
-    if (!canEdit) return;
-    setEditingId(risk.id);
-    setForm({
-      descripcion: risk.descripcion || '',
-      probabilidad: risk.probabilidad || 'TRES',
-      impacto: risk.impacto || 'TRES',
-      tipoRiesgo: (risk.tipoRiesgo || 'GENERAL').toUpperCase(),
-      tratamiento: risk.tratamiento || '',
-      entidadResponsable: risk.entidadResponsable || '',
-      accionesMitigacion: risk.accionesMitigacion || '',
-      fechaAccion: risk.fechaAccion || '',
-      estado: risk.estado || 'PENDIENTE',
-    });
-    setModalOpen(true);
-  };
-
   const handleEvidenciasChange = (e) => {
     const files = Array.from(e.target.files || []);
     const pdfFiles = files.filter((f) => f.type === 'application/pdf');
@@ -345,7 +327,7 @@ const RiesgosPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!canEdit) return;
+    if (!canCreate) return;
 
     try {
       setSaving(true);
@@ -361,13 +343,8 @@ const RiesgosPage = () => {
         estado: form.estado,
       };
 
-      let riskId = editingId;
-      if (editingId) {
-        await riskService.updateRisk(proyectoId, editingId, payload);
-      } else {
-        const created = await riskService.createRisk(proyectoId, payload);
-        riskId = created?.data?.id ?? created?.data?.data?.id;
-      }
+      const created = await riskService.createRisk(proyectoId, payload);
+      const riskId = created?.data?.id ?? created?.data?.data?.id;
 
       if (riskId && evidencias.length > 0) {
         await riskService.uploadRiskSolutions(proyectoId, riskId, evidencias);
@@ -431,7 +408,7 @@ const RiesgosPage = () => {
           <button className="btn-secondary" onClick={downloadRiskMatrixExcel} type="button" disabled={exportingExcel}>
             <Download size={16} /> {exportingExcel ? 'Generando Excel...' : 'Descargar Excel'}
           </button>
-          <button className="btn-primary btn-add-risk" onClick={openCreateModal} type="button" disabled={!canEdit}>
+          <button className="btn-primary btn-add-risk" onClick={openCreateModal} type="button" disabled={!canCreate}>
             <Plus size={16} /> Agregar riesgo
           </button>
         </div>
@@ -555,14 +532,6 @@ const RiesgosPage = () => {
                           </button>
                           <button
                             type="button"
-                            className="btn-secondary compact"
-                            onClick={() => startEdit(risk)}
-                            disabled={!canEdit}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
                             className="btn-danger compact"
                             onClick={() => removeRisk(risk.id)}
                             disabled={!canEdit}
@@ -585,8 +554,8 @@ const RiesgosPage = () => {
           <div className="risk-modal" role="dialog" aria-modal="true" aria-labelledby="risk-modal-title" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
             <div className="risk-modal-header">
               <div>
-                <span className="panel-chip">{editingId ? 'Editar riesgo' : 'Nuevo riesgo'}</span>
-                <h2 id="risk-modal-title">{editingId ? 'Editar riesgo' : 'Agregar riesgo'}</h2>
+                <span className="panel-chip">Nuevo riesgo</span>
+                <h2 id="risk-modal-title">Agregar riesgo</h2>
                 <p>Completa los campos clave. La matriz debe poder leerse sin cargar la pantalla completa.</p>
               </div>
               <button type="button" className="modal-close-btn" onClick={closeModal} aria-label="Cerrar">
@@ -780,8 +749,8 @@ const RiesgosPage = () => {
                 <button type="button" className="btn-secondary" onClick={closeModal}>
                   Cancelar
                 </button>
-                <button className="btn-primary" disabled={!canEdit || saving} type="submit">
-                  <Save size={16} /> {editingId ? 'Guardar cambios' : 'Crear riesgo'}
+                <button className="btn-primary" disabled={!canCreate || saving} type="submit">
+                  <Save size={16} /> Crear riesgo
                 </button>
               </div>
             </form>

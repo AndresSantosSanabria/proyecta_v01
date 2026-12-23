@@ -68,11 +68,6 @@ const CronogramaPage = () => {
     queryFn: () => cronogramaService.getResumenProyecto(proyectoId),
   });
 
-  const { data: avanceData } = useQuery({
-    queryKey: ['avance', proyectoId],
-    queryFn: () => cronogramaService.getAvanceProyecto(proyectoId),
-  });
-
   if (isLoadingCronograma || isLoadingResumen) {
     return (
       <div className="cronograma-container">
@@ -86,11 +81,9 @@ const CronogramaPage = () => {
 
   const hasRealData = Boolean(cronogramaData?.data?.vistaGantt?.length);
   const resumenApi = resumenData?.data?.data ?? resumenData?.data ?? {};
-  const avanceApi = avanceData?.data?.data ?? avanceData?.data ?? {};
 
   const displayResumen = {
     fechaInicio: resumenApi.fechaInicio || 'Sin fecha',
-    fechaCorte: avanceApi.corte || 'Sin fecha',
     director: resumenApi.director || '',
     fases: resumenApi.totalFases || 0,
     totalHitos: resumenApi.totalHitos || 0,

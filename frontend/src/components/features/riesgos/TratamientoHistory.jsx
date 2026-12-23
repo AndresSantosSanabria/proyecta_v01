@@ -128,6 +128,9 @@ const TratamientoHistory = ({ tratamientos = [], proyectoId, riesgoId }) => {
             {isExpanded && (
               <div className="tratamiento-card-body">
                 <p className="tratamiento-comentario">{tratamiento.comentario}</p>
+                <p>Fecha de mitigaci&#243;n: {tratamiento.fechaMitigacion
+                  ? tratamiento.fechaMitigacion.split('-').reverse().join('/')
+                  : 'No registrada'}</p>
 
                 {tratamiento.adjuntos && tratamiento.adjuntos.length > 0 && (
                   <div className="tratamiento-adjuntos">

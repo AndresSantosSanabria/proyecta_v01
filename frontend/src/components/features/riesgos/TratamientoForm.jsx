@@ -15,6 +15,7 @@ const formatBytes = (bytes) => {
 
 const TratamientoForm = ({ proyectoId, riesgoId, onSuccess, onCancel }) => {
   const [comentario, setComentario] = useState('');
+  const [fechaMitigacion, setFechaMitigacion] = useState('');
   const [archivos, setArchivos] = useState([]);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -60,6 +61,11 @@ const TratamientoForm = ({ proyectoId, riesgoId, onSuccess, onCancel }) => {
       return;
     }
 
+    if (!fechaMitigacion) {
+      setError('La fecha de mitigaci\u00f3n es obligatoria.');
+      return;
+    }
+
     if (archivos.length === 0) {
       setArchivosInvalido(true);
       setError(`Debes cargar mínimo 1 y máximo ${MAX_FILES} archivos PDF para el tratamiento.`);
@@ -76,7 +82,8 @@ const TratamientoForm = ({ proyectoId, riesgoId, onSuccess, onCancel }) => {
         riesgoId,
         comentario.trim(),
         archivos.length > 0 ? archivos : null,
-        (percent) => setUploadProgress(percent)
+        (percent) => setUploadProgress(percent),
+        fechaMitigacion
       );
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -105,6 +112,18 @@ const TratamientoForm = ({ proyectoId, riesgoId, onSuccess, onCancel }) => {
         placeholder="Describe la acción de mitigación realizada..."
         value={comentario}
         onChange={(e) => setComentario(e.target.value)}
+        required
+      />
+
+      <label className="field-label" htmlFor="tratamiento-fecha-mitigacion">
+        Fecha de mitigaci&#243;n <span className="required">*</span>
+      </label>
+      <input
+        id="tratamiento-fecha-mitigacion"
+        className="risk-input"
+        type="date"
+        value={fechaMitigacion}
+        onChange={(e) => setFechaMitigacion(e.target.value)}
         required
       />
 
@@ -157,7 +176,7 @@ const TratamientoForm = ({ proyectoId, riesgoId, onSuccess, onCancel }) => {
         <button type="button" className="btn-secondary" onClick={onCancel} disabled={saving}>
           Cancelar
         </button>
-        <button type="submit" className="btn-primary" disabled={saving || !comentario.trim()}>
+        <button type="submit" className="btn-primary" disabled={saving || !comentario.trim() || !fechaMitigacion}>
           {saving ? <><Loader2 size={16} className="animate-spin" /> Guardando...</> : <><Plus size={16} /> Guardar tratamiento</>}
         </button>
       </div>

@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 
 @RestController
 @RequestMapping("/api/v1/proyectos")
@@ -61,10 +63,11 @@ public class RiesgoTratamientoController {
             @Parameter(description = "ID del proyecto") @PathVariable String proyectoId,
             @Parameter(description = "ID del riesgo") @PathVariable Integer riesgoId,
             @RequestPart("comentario") String comentario,
+            @RequestParam(value = "fechaMitigacion", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaMitigacion,
             @RequestPart(value = "archivos", required = false) List<MultipartFile> archivos,
             Authentication authentication) {
 
-        RiesgoTratamientoRequest request = new RiesgoTratamientoRequest(comentario);
+        RiesgoTratamientoRequest request = new RiesgoTratamientoRequest(comentario, fechaMitigacion);
         MultipartFile[] archivosArray = archivos != null ? archivos.toArray(new MultipartFile[0]) : new MultipartFile[0];
         RiesgoTratamientoDTO resultado = tratamientoService.crearTratamiento(proyectoId, riesgoId, request, archivosArray);
         return ResponseEntity.ok(ApiResponse.success(resultado, "Tratamiento registrado exitosamente"));

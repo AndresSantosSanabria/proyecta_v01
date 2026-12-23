@@ -39,13 +39,6 @@ public class ProjectProgressMetricsService {
         return e.getFechaInicio() != null && !e.getFechaInicio().isAfter(corte);
     }
 
-    private static BigDecimal clampPct(BigDecimal value) {
-        if (value == null) return ZERO;
-        if (value.compareTo(ZERO) < 0) return ZERO;
-        if (value.compareTo(HUNDRED) > 0) return HUNDRED;
-        return value;
-    }
-
     private static BigDecimal clampRatio(BigDecimal value) {
         if (value == null) return ZERO;
         if (value.compareTo(ZERO) < 0) return ZERO;
@@ -74,7 +67,7 @@ public class ProjectProgressMetricsService {
 
         BigDecimal progresoProgramado = escalar(agregarPorPesoFase(fases, FaseAvanceDTO::progresoProgramado));
         BigDecimal progresoEjecutado = escalar(agregarPorPesoFase(fases, FaseAvanceDTO::progresoEjecutado));
-        BigDecimal diferencia = clampPct(progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP));
+        BigDecimal diferencia = progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP);
         String estado = diferencia.compareTo(ZERO) <= 0 ? ESTADO_EN_TIEMPO : ESTADO_ATRASO;
 
         long entregablesProgramadosAlCorte = contarEntregablesProgramadosAlCorte(proyecto, corte);
@@ -88,7 +81,6 @@ public class ProjectProgressMetricsService {
         long entregablesAtrasados = contarEntregablesAtrasados(proyecto, corte);
         long proximosAVencer = contarEntregablesPorVencer(proyecto, corte);
 
-        boolean tieneActividad = tieneEntregablesIniciados(proyecto, corte);
 
         return new ProyectoAvanceResponseDTO(
                 proyecto.getId(),
@@ -96,18 +88,18 @@ public class ProjectProgressMetricsService {
                 proyecto.getNombre(),
                 progresoProgramado,
                 progresoEjecutado,
-                tieneActividad ? diferencia : ZERO,
-                tieneActividad ? eficaciaCorte : ZERO,
-                tieneActividad ? eficienciaCorte : ZERO,
+                diferencia,
+                eficaciaCorte,
+                eficienciaCorte,
                 estado,
                 progresoEjecutado,
                 entregablesConformes,
                 entregablesTotal,
                 entregablesAtrasados,
                 proximosAVencer,
-                tieneActividad ? entregablesProgramadosAlCorte : 0L,
-                tieneActividad ? entregablesEntregadosAlCorte : 0L,
-                tieneActividad ? entregablesEntregadosATiempo : 0L,
+                entregablesProgramadosAlCorte,
+                entregablesEntregadosAlCorte,
+                entregablesEntregadosATiempo,
                 corte,
                 fases
         );
@@ -133,7 +125,7 @@ public class ProjectProgressMetricsService {
 
         BigDecimal progresoProgramado = escalar(agregarPorPesoHito(hitos, HitoAvanceDTO::progresoProgramado));
         BigDecimal progresoEjecutado = escalar(agregarPorPesoHito(hitos, HitoAvanceDTO::progresoEjecutado));
-        BigDecimal diferencia = clampPct(progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP));
+        BigDecimal diferencia = progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP);
         BigDecimal eficacia = clampRatio(calcularEficacia(progresoProgramado, progresoEjecutado));
         String estado = diferencia.compareTo(ZERO) <= 0 ? ESTADO_EN_TIEMPO : ESTADO_ATRASO;
 
@@ -164,7 +156,7 @@ public class ProjectProgressMetricsService {
 
         BigDecimal progresoProgramado = escalar(agregarPorPesoEntregable(entregables, EntregableAvanceDTO::progresoProgramado));
         BigDecimal progresoEjecutado = escalar(agregarPorPesoEntregable(entregables, EntregableAvanceDTO::progresoEjecutado));
-        BigDecimal diferencia = clampPct(progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP));
+        BigDecimal diferencia = progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP);
         BigDecimal eficacia = clampRatio(calcularEficacia(progresoProgramado, progresoEjecutado));
         String estado = diferencia.compareTo(ZERO) <= 0 ? ESTADO_EN_TIEMPO : ESTADO_ATRASO;
 
@@ -185,16 +177,13 @@ public class ProjectProgressMetricsService {
 
     private EntregableAvanceDTO construirEntregable(Entregable entregable, LocalDate corte) {
         boolean iniciado = isEntregableIniciado(entregable, corte);
-        // Regla de atraso: el entregable sigue "en plazo" durante todo el dia de su
-        // fecha limite, por lo que solo se considera vencido (programado = 100%) a
-        // partir del dia siguiente. Asi el estado ATRASO se activa unicamente
-        // despues del vencimiento y mientras el entregable siga pendiente.
-        boolean vencido = iniciado && entregable.getFechaLimite() != null && entregable.getFechaLimite().isBefore(corte);
+        // AVANCE!T: la fecha limite se incluye en el avance programado.
+        boolean programado = entregable.getFechaLimite() != null && !entregable.getFechaLimite().isAfter(corte);
         boolean conforme = iniciado && entregable.esConforme();
 
-        BigDecimal progresoProgramado = vencido ? HUNDRED : ZERO;
-        BigDecimal progresoEjecutado = conforme ? HUNDRED : ZERO;
-        BigDecimal diferencia = clampPct(progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP));
+        BigDecimal progresoProgramado = programado ? HUNDRED : ZERO;
+        BigDecimal progresoEjecutado = entregable.getFechaEntregaEfectiva() != null ? HUNDRED : ZERO;
+        BigDecimal diferencia = progresoProgramado.subtract(progresoEjecutado).setScale(2, RoundingMode.HALF_UP);
         BigDecimal eficacia = clampRatio(calcularEficacia(progresoProgramado, progresoEjecutado));
         Long diasAtraso = iniciarDiasAtraso(entregable, iniciado, corte);
         Long diasCumplimiento = iniciado ? calcularDiasCumplimiento(entregable) : 0L;
@@ -246,45 +235,27 @@ public class ProjectProgressMetricsService {
 
     private BigDecimal agregarPorPesoEntregable(List<EntregableAvanceDTO> entregables,
                                                 java.util.function.Function<EntregableAvanceDTO, BigDecimal> selector) {
-        BigDecimal totalPeso = entregables.stream()
-                .map(EntregableAvanceDTO::ponderacion)
-                .reduce(ZERO, BigDecimal::add);
-        if (totalPeso.compareTo(ZERO) <= 0) {
-            return ZERO;
-        }
         return entregables.stream()
                 .map(entregable -> entregable.ponderacion()
-                        .divide(totalPeso, 10, RoundingMode.HALF_UP)
+                        .divide(HUNDRED, 10, RoundingMode.HALF_UP)
                         .multiply(selector.apply(entregable).divide(HUNDRED, 10, RoundingMode.HALF_UP)))
                 .reduce(ZERO, BigDecimal::add);
     }
 
     private BigDecimal agregarPorPesoHito(List<HitoAvanceDTO> hitos,
                                           java.util.function.Function<HitoAvanceDTO, BigDecimal> selector) {
-        BigDecimal totalPeso = hitos.stream()
-                .map(HitoAvanceDTO::ponderacion)
-                .reduce(ZERO, BigDecimal::add);
-        if (totalPeso.compareTo(ZERO) <= 0) {
-            return ZERO;
-        }
         return hitos.stream()
                 .map(hito -> hito.ponderacion()
-                        .divide(totalPeso, 10, RoundingMode.HALF_UP)
+                        .divide(HUNDRED, 10, RoundingMode.HALF_UP)
                         .multiply(selector.apply(hito).divide(HUNDRED, 10, RoundingMode.HALF_UP)))
                 .reduce(ZERO, BigDecimal::add);
     }
 
     private BigDecimal agregarPorPesoFase(List<FaseAvanceDTO> fases,
                                           java.util.function.Function<FaseAvanceDTO, BigDecimal> selector) {
-        BigDecimal totalPeso = fases.stream()
-                .map(FaseAvanceDTO::ponderacion)
-                .reduce(ZERO, BigDecimal::add);
-        if (totalPeso.compareTo(ZERO) <= 0) {
-            return ZERO;
-        }
         return fases.stream()
                 .map(fase -> fase.ponderacion()
-                        .divide(totalPeso, 10, RoundingMode.HALF_UP)
+                        .divide(HUNDRED, 10, RoundingMode.HALF_UP)
                         .multiply(selector.apply(fase).divide(HUNDRED, 10, RoundingMode.HALF_UP)))
                 .reduce(ZERO, BigDecimal::add);
     }
@@ -358,16 +329,6 @@ public class ProjectProgressMetricsService {
         }
         return BigDecimal.valueOf(numerador)
                 .divide(BigDecimal.valueOf(denominador), 4, RoundingMode.HALF_UP);
-    }
-
-    private boolean tieneEntregablesIniciados(Proyecto proyecto, LocalDate corte) {
-        return fasesSeguras(proyecto).stream()
-                .filter(Objects::nonNull)
-                .flatMap(fase -> hitosSeguros(fase).stream())
-                .filter(Objects::nonNull)
-                .flatMap(hito -> entregablesSeguros(hito).stream())
-                .filter(Objects::nonNull)
-                .anyMatch(e -> isEntregableIniciado(e, corte));
     }
 
     private long contarEntregablesProgramadosAlCorte(Proyecto proyecto, LocalDate corte) {

@@ -202,38 +202,6 @@ public class RiesgoServiceImpl implements IRiesgoService {
 
     @Override
     @Transactional
-    public RiesgoResponseDTO updateRisk(String projectId, Integer riesgoId, RiesgoRequestDTO requestDto) {
-        Riesgo riesgo = riesgoRepositoryPort.findById(riesgoId)
-                .orElseThrow(() -> new ResourceNotFoundException(MSG_RIESGO_NO_ENCONTRADO + riesgoId));
-
-        if (!riesgo.getProyecto().getId().equals(projectId)) {
-            throw new ForbiddenException("El riesgo no pertenece al proyecto especificado.");
-        }
-
-        if (esEstadoCerrado(riesgo.getProyecto())) {
-            throw new ForbiddenException("No se pueden editar riesgos de un proyecto cerrado.");
-        }
-
-        aplicarRequest(riesgo, requestDto, riesgo.getProyecto());
-        Riesgo saved = riesgoRepositoryPort.save(riesgo);
-        var updateRecipients = ProjectNotificationRecipients.resolve(saved.getProyecto());
-        if (!updateRecipients.isEmpty()) {
-            notificationPublisher.publish(new NotificationContext(
-                    NotificationEventType.RISK_UPDATED,
-                    projectId,
-                    ACTOR_SYSTEM,
-                    java.util.Map.of(
-                            RISK_CODE, saved.getCodigo() != null ? saved.getCodigo() : "",
-                            RISK_LEVEL, saved.getNivel() != null ? saved.getNivel() : "",
-                            PROJECT_NAME, saved.getProyecto().getNombre() != null ? saved.getProyecto().getNombre() : "",
-                            RECIPIENTS, updateRecipients
-                    )));
-        }
-        return convertToResponseDto(saved);
-    }
-
-    @Override
-    @Transactional
     public void deleteRisk(String projectId, Integer riesgoId) {
         Riesgo riesgo = riesgoRepositoryPort.findById(riesgoId)
                 .orElseThrow(() -> new ResourceNotFoundException(MSG_RIESGO_NO_ENCONTRADO + riesgoId));
@@ -591,6 +559,7 @@ public class RiesgoServiceImpl implements IRiesgoService {
                         tratamiento.getIteracion(),
                         tratamiento.getComentario(),
                         tratamiento.getFechaCreacion(),
+                        tratamiento.getFechaMitigacion(),
                         convertirAdjuntos(riesgo, tratamiento)
                 ));
             }

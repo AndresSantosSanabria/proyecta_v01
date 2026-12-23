@@ -19,11 +19,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 
-/**
- * Fija la regla del tablero de seguimiento: el entregable permanece "en plazo"
- * durante todo el dia de su fecha limite y el estado ATRASO se activa a partir
- * del dia siguiente, unicamente si continua pendiente.
- */
 class ProjectProgressMetricsServiceTest {
 
     private static final LocalDate INICIO = LocalDate.of(2026, 11, 1);
@@ -38,19 +33,18 @@ class ProjectProgressMetricsServiceTest {
     }
 
     @Test
-    void elDiaDelVencimientoElProyectoSigueEnTiempo() {
+    void elDiaDelVencimientoCuentaComoProgramado() {
         LocalDate corte = VENCIMIENTO;
         ProyectoAvanceResponseDTO avance = construirAvance(corte, null, false);
 
         EntregableAvanceDTO entregable = entregableDe(avance);
-        assertEquals(0, entregable.progresoProgramado().compareTo(BigDecimal.ZERO),
-                "el dia del vencimiento el entregable aun no se considera programado/vencido");
+        assertEquals(0, entregable.progresoProgramado().compareTo(new BigDecimal("100")));
         assertEquals("ALERTA", entregable.estado(), "el dia del vencimiento se avisa pero no se marca atraso");
         assertEquals(0, entregable.diasAtraso());
 
-        assertEquals("EN_TIEMPO", hitoDe(avance).estado());
-        assertEquals("EN_TIEMPO", avance.fases().get(0).estado());
-        assertEquals("EN_TIEMPO", avance.estado());
+        assertEquals("ATRASO", hitoDe(avance).estado());
+        assertEquals("ATRASO", avance.fases().get(0).estado());
+        assertEquals("ATRASO", avance.estado());
 
         assertEquals(0L, avance.entregablesAtrasados());
         assertEquals(1L, avance.proximosAVencer());
@@ -104,11 +98,50 @@ class ProjectProgressMetricsServiceTest {
         assertEquals(0L, avance.entregablesAtrasados());
     }
 
+    @Test
+    void entregaAnticipadaConservaDiferenciaNegativaYLaEficaciaDelExcel() {
+        ProyectoAvanceResponseDTO avance = construirAvance(VENCIMIENTO.minusDays(1), VENCIMIENTO.minusDays(2), true);
+        assertEquals(0, avance.progresoProgramado().compareTo(BigDecimal.ZERO));
+        assertEquals(0, avance.progresoEjecutado().compareTo(new BigDecimal("100")));
+        assertEquals(0, avance.diferencia().compareTo(new BigDecimal("-100")));
+        assertEquals(0, avance.eficacia().compareTo(BigDecimal.ZERO));
+        assertEquals(0, avance.eficiencia().compareTo(BigDecimal.ONE));
+    }
+
+    @Test
+    void entregaATiempoAlCortePosteriorAlVencimientoAlcanzaLosIndicadores() {
+        ProyectoAvanceResponseDTO avance = construirAvance(VENCIMIENTO.plusDays(1), VENCIMIENTO, true);
+        assertEquals(0, avance.progresoProgramado().compareTo(new BigDecimal("100")));
+        assertEquals(0, avance.progresoEjecutado().compareTo(new BigDecimal("100")));
+        assertEquals(0, avance.diferencia().compareTo(BigDecimal.ZERO));
+        assertEquals(0, avance.eficacia().compareTo(BigDecimal.ONE));
+        assertEquals(0, avance.eficiencia().compareTo(BigDecimal.ONE));
+    }
+
+    @Test
+    void respetaPonderacionesSinRenormalizarlas() {
+        Entregable entregable = new Entregable();
+        entregable.setPonderacion(BigDecimal.valueOf(50));
+        entregable.setFechaLimite(VENCIMIENTO);
+        entregable.setFechaEntregaReal(VENCIMIENTO);
+        Hito hito = new Hito();
+        hito.setPonderacion(BigDecimal.valueOf(80));
+        hito.setEntregables(List.of(entregable));
+        Fase fase = new Fase();
+        fase.setPonderacion(BigDecimal.valueOf(50));
+        fase.setHitos(List.of(hito));
+        Proyecto proyecto = new Proyecto();
+        proyecto.setFases(List.of(fase));
+        ProyectoAvanceResponseDTO avance = service.construir(proyecto, VENCIMIENTO);
+        assertEquals(0, avance.progresoProgramado().compareTo(new BigDecimal("20")));
+        assertEquals(0, avance.progresoEjecutado().compareTo(new BigDecimal("20")));
+    }
+
     private ProyectoAvanceResponseDTO construirAvance(LocalDate corte, LocalDate fechaEntrega, boolean conforme) {
         Entregable entregable = new Entregable();
         entregable.setId(1);
         entregable.setNombre("E01");
-        entregable.setPonderacion(BigDecimal.valueOf(50));
+        entregable.setPonderacion(BigDecimal.valueOf(100));
         entregable.setFechaInicio(INICIO);
         entregable.setFechaLimite(VENCIMIENTO);
         entregable.setFechaEntregaReal(fechaEntrega);

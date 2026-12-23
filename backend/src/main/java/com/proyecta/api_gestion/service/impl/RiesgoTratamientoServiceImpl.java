@@ -72,6 +72,10 @@ public class RiesgoTratamientoServiceImpl implements IRiesgoTratamientoService {
             throw new ForbiddenException("No se pueden agregar tratamientos a un proyecto cerrado.");
         }
 
+        if (request == null || request.fechaMitigacion() == null) {
+            throw new BadRequestException("La fecha de mitigacion es obligatoria.");
+        }
+
         int cantidadArchivos = archivos == null ? 0 : archivos.length;
         if (cantidadArchivos < MIN_ARCHIVOS_POR_TRATAMIENTO) {
             throw new BadRequestException("Debes adjuntar al menos " + MIN_ARCHIVOS_POR_TRATAMIENTO
@@ -88,6 +92,7 @@ public class RiesgoTratamientoServiceImpl implements IRiesgoTratamientoService {
         tratamiento.setRiesgo(riesgo);
         tratamiento.setIteracion(siguienteIteracion);
         tratamiento.setComentario(request.comentario());
+        tratamiento.setFechaMitigacion(request.fechaMitigacion());
         RiesgoTratamiento guardado = tratamientoRepositoryPort.save(tratamiento);
 
         adjuntarArchivos(archivos, riesgo, guardado, siguienteIteracion);
@@ -189,6 +194,7 @@ public class RiesgoTratamientoServiceImpl implements IRiesgoTratamientoService {
                 tratamiento.getIteracion(),
                 tratamiento.getComentario(),
                 tratamiento.getFechaCreacion(),
+                tratamiento.getFechaMitigacion(),
                 adjuntosDtos
         );
     }

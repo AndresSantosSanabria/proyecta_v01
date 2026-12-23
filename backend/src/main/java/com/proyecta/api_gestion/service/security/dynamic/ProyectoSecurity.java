@@ -195,6 +195,13 @@ public class ProyectoSecurity {
         return true;
     }
 
+    public boolean canCreateRisk(String proyectoId, Authentication authentication) {
+        if (!resolveEffectiveRoleCodes(authentication).contains(DIRECTOR_PROYECTO)) {
+            throw new ForbiddenException("Solo el Director de Proyecto puede crear riesgos.");
+        }
+        return canAccessOperational("PROYECTO:EDITAR", proyectoId, authentication);
+    }
+
     /**
      * Variante no lanzadora de {@link #canAccess}: devuelve {@code false} cuando el
      * usuario no tiene acceso al proyecto en lugar de propagar {@link ForbiddenException}.

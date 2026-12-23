@@ -190,6 +190,25 @@ const ProjectProgressPage = () => {
   }, [codigoProyecto, refreshKey]);
 
   useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') setRefreshKey((key) => key + 1);
+    };
+    let previousDate = new Date().toLocaleDateString('en-CA');
+    const timer = window.setInterval(() => {
+      const currentDate = new Date().toLocaleDateString('en-CA');
+      if (currentDate !== previousDate) {
+        previousDate = currentDate;
+        setRefreshKey((key) => key + 1);
+      }
+    }, 60000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!summaryModalOpen) return undefined;
 
     const handleKeyDown = (event) => {

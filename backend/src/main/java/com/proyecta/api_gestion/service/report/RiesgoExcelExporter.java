@@ -17,6 +17,7 @@ import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -62,8 +63,12 @@ public class RiesgoExcelExporter {
                     target = sheet.createRow(dataStartRow + i);
                 }
                 copyRowStyle(source, target);
-                target.setHeight(source != null ? source.getHeight() : styleRow.getHeight());
                 fillRow(target, data, workbook);
+                int lineas = Math.max(lineasAproximadas(data.descripcion(), 35),
+                        Math.max(lineasAproximadas(data.mitigar(), 30),
+                                Math.max(lineasAproximadas(data.responsable(), 20),
+                                        lineasAproximadas(data.acciones(), 20))));
+                target.setHeightInPoints(Math.min(300, Math.max(36, lineas * 15)));
             }
 
             for (int i = rows.size(); i < templateRows; i++) {
@@ -75,7 +80,7 @@ public class RiesgoExcelExporter {
             }
 
             int lastRow = Math.max(dataStartRow + rows.size() - 1, dataStartRow);
-            sheet.setAutoFilter(new CellRangeAddress(4, lastRow, 0, 11));
+            sheet.setAutoFilter(new CellRangeAddress(4, lastRow, 0, 10));
             workbook.write(outputStream);
             return outputStream.toByteArray();
         } catch (IOException ex) {
@@ -91,28 +96,29 @@ public class RiesgoExcelExporter {
                     ? List.of()
                     : new ArrayList<>(riesgo.getTratamientos());
 
-            EvidenciaInfo evidencia = resolveEvidencia(projectId, riesgo, tratamientos);
+            RiesgoTratamiento ultimoTratamiento = tratamientos.stream()
+                    .max(Comparator.comparing(RiesgoTratamiento::getIteracion,
+                            Comparator.nullsFirst(Comparator.naturalOrder())))
+                    .orElse(null);
+            EvidenciaInfo evidencia = resolveEvidencia(projectId, riesgo, ultimoTratamiento);
 
-            rows.add(mapRiskRow(numero, riesgo, evidencia.label(), evidencia.url(), evidencia.comentario()));
+            rows.add(mapRiskRow(numero, riesgo, ultimoTratamiento, evidencia.label(), evidencia.url()));
             numero++;
         }
         return rows;
     }
 
-    private EvidenciaInfo resolveEvidencia(String projectId, Riesgo riesgo, List<RiesgoTratamiento> tratamientos) {
-        if (tratamientos.isEmpty()) {
-            return new EvidenciaInfo("Sin evidencia", null, "");
+    private EvidenciaInfo resolveEvidencia(String projectId, Riesgo riesgo, RiesgoTratamiento ultimoTratamiento) {
+        if (ultimoTratamiento == null) {
+            return new EvidenciaInfo("Sin evidencia", null);
         }
-
-        RiesgoTratamiento ultimoTratamiento = tratamientos.get(0);
-        String ultimoComentario = normalize(ultimoTratamiento.getComentario(), "");
 
         List<RiesgoTratamientoAdjunto> adjuntos = ultimoTratamiento.getAdjuntos() == null
                 ? List.of()
                 : ultimoTratamiento.getAdjuntos();
 
         if (adjuntos.isEmpty()) {
-            return new EvidenciaInfo("Sin evidencia", null, ultimoComentario);
+            return new EvidenciaInfo("Sin evidencia", null);
         }
 
         StringBuilder labels = new StringBuilder();
@@ -126,10 +132,10 @@ public class RiesgoExcelExporter {
             labels.append(defaultLabel(i + 1));
             urls.append(publicTreatmentUrl(projectId, riesgo.getId(), ultimoTratamiento.getId(), adjunto.getId()));
         }
-        return new EvidenciaInfo(labels.toString(), urls.toString(), ultimoComentario);
+        return new EvidenciaInfo(labels.toString(), urls.toString());
     }
 
-    private RiskRow mapRiskRow(int numero, Riesgo riesgo, String evidenciaLabel, String evidenciaUrl, String ultimoComentario) {
+    private RiskRow mapRiskRow(int numero, Riesgo riesgo, RiesgoTratamiento tratamiento, String evidenciaLabel, String evidenciaUrl) {
         return new RiskRow(
                 String.valueOf(numero),
                 normalize(riesgo.getDescripcion(), "Sin descripci\u00f3n"),
@@ -139,11 +145,11 @@ public class RiesgoExcelExporter {
                 riesgo.getNivel() == null ? "" : riesgo.getNivel().name(),
                 normalize(riesgo.getTratamiento() != null ? riesgo.getTratamiento() : riesgo.getAccionesMitigacion(), ""),
                 normalize(riesgo.getEntidadResponsable() != null ? riesgo.getEntidadResponsable() :riesgo.getRolResponsable(), ""),
-                normalize(riesgo.getAccionesMitigacion() != null ? riesgo.getAccionesMitigacion() :riesgo.getTratamiento(), ""),
-                riesgo.getFechaAccion(),
+                tratamiento != null ? normalize(tratamiento.getComentario(), "")
+                        : normalize(riesgo.getAccionesMitigacion(), ""),
+                tratamiento != null ? tratamiento.getFechaMitigacion() : riesgo.getFechaAccion(),
                 evidenciaLabel == null || evidenciaLabel.isBlank() ? "Click aqu\u00ed" : evidenciaLabel,
-                evidenciaUrl,
-                ultimoComentario
+                evidenciaUrl
         );
     }
 
@@ -160,7 +166,7 @@ public class RiesgoExcelExporter {
         setText(row, 8, data.acciones());
         setDate(row, 9, data.fechaAccion());
         setEvidence(row, 10, data.evidenciaLabel(), data.evidenciaUrl(), workbook);
-        setText(row, 11, data.ultimoComentario());
+        cell(row, 11).setBlank();
     }
 
     private void setText(Row row, int col, String value) {
@@ -248,6 +254,15 @@ public class RiesgoExcelExporter {
         return value.trim();
     }
 
+    private int lineasAproximadas(String texto, int ancho) {
+        if (texto == null || texto.isEmpty()) return 1;
+        int lineas = 0;
+        for (String linea : texto.split("\\R", -1)) {
+            lineas += Math.max(1, (linea.length() + ancho - 1) / ancho);
+        }
+        return lineas;
+    }
+
     private String defaultLabel(int index) {
         return "Entregable - " + String.format(Locale.ROOT, "%02d", index);
     }
@@ -274,7 +289,7 @@ public class RiesgoExcelExporter {
         };
     }
 
-    private record EvidenciaInfo(String label, String url, String comentario) {}
+    private record EvidenciaInfo(String label, String url) {}
 
     private record RiskRow(
             String nro,
@@ -288,7 +303,6 @@ public class RiesgoExcelExporter {
             String acciones,
             LocalDate fechaAccion,
             String evidenciaLabel,
-            String evidenciaUrl,
-            String ultimoComentario
+            String evidenciaUrl
     ) {}
 }

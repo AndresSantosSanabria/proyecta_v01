@@ -462,7 +462,7 @@ public class SeguimientoExcelGenerator {
         row.getCell(17).setCellFormula("TODAY()");
         row.getCell(17).setCellStyle(styles.dateStyle());
         row.getCell(18).setCellFormula("IF(ISNUMBER(I" + excelRow + "),I" + excelRow + "-R" + excelRow + ",\"\")");
-        row.getCell(19).setCellFormula("IF(ISNUMBER(S" + excelRow + "),IF(S" + excelRow + "<0,1,0),0)");
+        row.getCell(19).setCellFormula("IF(ISNUMBER(S" + excelRow + "),IF(S" + excelRow + "<=0,1,0),0)");
         row.getCell(20).setCellStyle(styles.progHitoStyle());
         row.getCell(21).setCellStyle(styles.progFaseStyle());
         row.getCell(22).setCellStyle(styles.progPytoStyle());
@@ -619,9 +619,9 @@ public class SeguimientoExcelGenerator {
         c18.setCellFormula("IF(ISNUMBER(I"+r+"),I"+r+"-R"+r+",\"\")");
         c18.setCellStyle(styles.defaultStyle());
 
-        // 19 (T): VALIDA (1 = vencido; el dia de la fecha limite sigue en plazo)
+        // 19 (T): VALIDA (1 = fecha limite alcanzada)
         Cell c19 = row.createCell(19);
-        c19.setCellFormula("IF(ISNUMBER(S"+r+"),IF(S"+r+"<0,1,0),0)");
+        c19.setCellFormula("IF(ISNUMBER(S"+r+"),IF(S"+r+"<=0,1,0),0)");
         c19.setCellStyle(styles.defaultStyle());
 
         // 20 (U): PROG HITO

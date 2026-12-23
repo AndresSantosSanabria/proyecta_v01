@@ -6,7 +6,6 @@ import com.proyecta.api_gestion.dto.risk.MatrizRiesgoDTO;
 import com.proyecta.api_gestion.dto.risk.RiesgoCreatedResponseDTO;
 import com.proyecta.api_gestion.dto.risk.RiesgoListResponseDTO;
 import com.proyecta.api_gestion.dto.risk.RiesgoRequestDTO;
-import com.proyecta.api_gestion.dto.risk.RiesgoResponseDTO;
 import com.proyecta.api_gestion.dto.risk.RiesgoSolucionAdjuntoDTO;
 import com.proyecta.api_gestion.service.IRiesgoService;
 import jakarta.validation.Valid;
@@ -78,7 +77,7 @@ public class RiesgoController implements IRiesgoController {
     )
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping("/{proyectoId}/riesgos")
-    @PreAuthorize("@proyectoSecurity.canAccessOperational('PROYECTO:EDITAR', #proyectoId, authentication)")
+    @PreAuthorize("@proyectoSecurity.canCreateRisk(#proyectoId, authentication)")
     public ResponseEntity<ApiResponse<RiesgoCreatedResponseDTO>> crearRiesgo(
             @Parameter(description = "ID del proyecto", required = true) @PathVariable String proyectoId,
             @Valid @RequestBody RiesgoRequestDTO requestDto,
@@ -86,17 +85,6 @@ public class RiesgoController implements IRiesgoController {
         RiesgoCreatedResponseDTO response = riesgoService.createRisk(proyectoId, requestDto, authentication);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created(response, response.mensaje()));
-    }
-
-    @Override
-    @PutMapping("/{proyectoId}/riesgos/{riesgoId}")
-    @PreAuthorize("@proyectoSecurity.canAccessOperational('PROYECTO:EDITAR', #proyectoId, authentication)")
-    public ResponseEntity<ApiResponse<RiesgoResponseDTO>> actualizarRiesgo(
-            @PathVariable String proyectoId,
-            @PathVariable Integer riesgoId,
-            @Valid @RequestBody RiesgoRequestDTO requestDto) {
-        RiesgoResponseDTO response = riesgoService.updateRisk(proyectoId, riesgoId, requestDto);
-        return ResponseEntity.ok(ApiResponse.success(response, "Riesgo actualizado con exito"));
     }
 
     @Override

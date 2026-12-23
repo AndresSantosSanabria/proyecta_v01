@@ -24,7 +24,6 @@ const ProgressKPIs = ({ progressData }) => {
   const completionRatio = programado > 0 ? Math.min(100, (ejecutado / programado) * 100) : 100;
   const eficienciaRatio = Math.min(100, toDisplayPercent(eficiencia));
   const diferenciaTone = diferencia > 0 ? 'danger' : 'warning';
-  const diferenciaSigno = diferencia > 0 ? '-' : '';
   const detalleDiferencia = (
     diferencia > 0
       ? <><TrendingDown size={12} /> atrasado respecto al plan</>
@@ -61,7 +60,7 @@ const ProgressKPIs = ({ progressData }) => {
         <div className="kpi-content">
           <h3 className="kpi-title">DIFERENCIA</h3>
           <div className={`kpi-value ${diferencia < 0 ? 'success' : diferenciaTone}`}>
-            {diferencia < 0 ? '+' : diferenciaSigno}{Math.abs(diferencia).toFixed(2)}%
+            {diferencia.toFixed(2)}%
           </div>
           <p className="kpi-detail lock-detail">
             {diferencia < 0

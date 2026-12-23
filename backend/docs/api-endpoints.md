@@ -231,7 +231,7 @@ Todos los endpoints enumerados en este documento responden con los siguientes c�
 | # | Método | Endpoint | Descripción | Permiso |
 | --- | ------ | -------- | ----------- | ------- |
 | 1 | `GET` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}/tratamientos` | Listar historial de tratamientos de un riesgo | `PROYECTO:VER` |
-| 2 | `POST` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}/tratamientos` | Crear un nuevo tratamiento para un riesgo | `PROYECTO:EDITAR` |
+| 2 | `POST` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}/tratamientos` | Crear un nuevo tratamiento para un riesgo; admite `fechaMitigacion` obligatoria (AAAA-MM-DD) | `PROYECTO:EDITAR` |
 | 3 | `GET` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}/tratamientos/{tratamientoId}/adjuntos/{adjuntoId}/descargar` | Descargar un adjunto de un tratamiento específico | `PROYECTO:VER` |
 
 ---
@@ -765,9 +765,8 @@ Envía un correo de prueba al usuario autenticado.
 | # | Método | Endpoint | Descripción | Permiso |
 | --- | ------ | -------- | ----------- | ------- |
 | 1 | `GET` | `/api/v1/proyectos/{proyectoId}/riesgos` | Listar todos los riesgos de un proyecto | `PROYECTO:VER` |
-| 2 | `POST` | `/api/v1/proyectos/{proyectoId}/riesgos` | Agregar un nuevo riesgo al proyecto — **201** | `PROYECTO:EDITAR` |
+| 2 | `POST` | `/api/v1/proyectos/{proyectoId}/riesgos` | Agregar un nuevo riesgo al proyecto — **201** | Director de proyecto y `PROYECTO:EDITAR` |
 | 3 | `DELETE` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}` | Eliminar un riesgo — **204** | `PROYECTO:EDITAR` |
-| 4 | `PUT` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}` | Editar un riesgo existente | `PROYECTO:EDITAR` |
 | 5 | `GET` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}/soluciones` | Listar soluciones cargadas para un riesgo | `PROYECTO:VER` |
 | 6 | `POST` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}/soluciones` | Agregar varias soluciones a un riesgo (multipart) — **201** | `PROYECTO:EDITAR` |
 | 7 | `GET` | `/api/v1/proyectos/{proyectoId}/riesgos/{riesgoId}/soluciones/{solucionId}/descargar` | Descargar un PDF de solución | `PROYECTO:VER` |

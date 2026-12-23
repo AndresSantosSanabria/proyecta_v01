@@ -5,7 +5,6 @@ import com.proyecta.api_gestion.dto.common.ApiResponse;
 import com.proyecta.api_gestion.dto.risk.RiesgoCreatedResponseDTO;
 import com.proyecta.api_gestion.dto.risk.RiesgoListResponseDTO;
 import com.proyecta.api_gestion.dto.risk.RiesgoRequestDTO;
-import com.proyecta.api_gestion.dto.risk.RiesgoResponseDTO;
 import com.proyecta.api_gestion.dto.risk.RiesgoSolucionAdjuntoDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -49,21 +48,6 @@ public interface IRiesgoController {
             @Parameter(description = "ID del proyecto") @PathVariable String proyectoId,
             @Valid @RequestBody RiesgoRequestDTO requestDto,
             org.springframework.security.core.Authentication authentication);
-
-    @Operation(summary = "EP-RIESG-03 · Editar un riesgo existente")
-    @ApiResponses(value = {
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(
-            responseCode = "200",
-            description = "Riesgo actualizado correctamente",
-            content = @Content(schema = @Schema(implementation = RiesgoResponseDTO.class))
-        )
-    })
-    @StandardApiResponses
-    @PutMapping("/{proyectoId}/riesgos/{riesgoId}")
-    ResponseEntity<ApiResponse<RiesgoResponseDTO>> actualizarRiesgo(
-            @Parameter(description = "ID del proyecto") @PathVariable String proyectoId,
-            @Parameter(description = "ID del riesgo") @PathVariable Integer riesgoId,
-            @Valid @RequestBody RiesgoRequestDTO requestDto);
 
     @Operation(summary = "EP-RIESG-04 · Eliminar un riesgo")
     @ApiResponses(value = {

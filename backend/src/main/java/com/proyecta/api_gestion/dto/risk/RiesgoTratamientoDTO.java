@@ -1,6 +1,7 @@
 package com.proyecta.api_gestion.dto.risk;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -12,5 +13,6 @@ public record RiesgoTratamientoDTO(
         Integer iteracion,
         String comentario,
         LocalDateTime fechaCreacion,
+        LocalDate fechaMitigacion,
         List<RiesgoTratamientoAdjuntoDTO> adjuntos
 ) {}

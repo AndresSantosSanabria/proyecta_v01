@@ -3,6 +3,7 @@ package com.proyecta.api_gestion.domain.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -22,6 +23,9 @@ public class RiesgoTratamiento {
 
     @Column(columnDefinition = "TEXT", nullable = false)
     private String comentario;
+
+    @Column(name = "fecha_mitigacion")
+    private LocalDate fechaMitigacion;
 
     @Column(name = "creado_en", updatable = false)
     private LocalDateTime fechaCreacion;
@@ -67,6 +71,14 @@ public class RiesgoTratamiento {
 
     public void setComentario(String comentario) {
         this.comentario = comentario;
+    }
+
+    public LocalDate getFechaMitigacion() {
+        return fechaMitigacion;
+    }
+
+    public void setFechaMitigacion(LocalDate fechaMitigacion) {
+        this.fechaMitigacion = fechaMitigacion;
     }
 
     public LocalDateTime getFechaCreacion() {

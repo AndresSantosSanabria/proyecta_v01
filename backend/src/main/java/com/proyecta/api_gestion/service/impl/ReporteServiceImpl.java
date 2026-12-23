@@ -518,9 +518,8 @@ public class ReporteServiceImpl implements ReporteService {
 
             ExcelSheetSupport.setCellFormula(row, 17, "TODAY()");
             ExcelSheetSupport.setCellFormula(row, 18, "I" + excelRow + "-R" + excelRow);
-            // VALIDA: 1 = vencido. El dia de la fecha limite el entregable sigue en plazo,
-            // por lo que solo cuenta a partir del dia siguiente.
-            ExcelSheetSupport.setCellFormula(row, 19, "IF(S" + excelRow + "<0,1,0)");
+            // AVANCE!T: incluye la fecha limite y evita contar filas sin fecha.
+            ExcelSheetSupport.setCellFormula(row, 19, "IF(ISNUMBER(I" + excelRow + "),IF(S" + excelRow + "<=0,1,0),0)");
 
             ExcelSheetSupport.escribirFormulaSuma(row, 20, isFirstInHito, mapas.hitoEntregableRows().get(detalle.hitoId()), "T", "G");
             ExcelSheetSupport.escribirFormulaSuma(row, 21, isFirstInFase, mapas.faseHitoRows().get(detalle.faseId()), "U", "E");

@@ -71,10 +71,19 @@ class RiesgoTratamientoServiceImplTest {
     }
 
     @Test
+    void rechazaTratamientoSinFechaMitigacion() {
+        BadRequestException error = assertThrows(BadRequestException.class,
+                () -> service.crearTratamiento(PROJECT_ID, RIESGO_ID,
+                        new RiesgoTratamientoRequest("Mitigacion aplicada", null), new MultipartFile[] { pdf(0) }));
+        assertTrue(error.getMessage().contains("fecha de mitigacion"));
+        verify(tratamientos, never()).save(any());
+    }
+
+    @Test
     void rechazaElTratamientoSinArchivosPdf() {
         BadRequestException error = assertThrows(BadRequestException.class,
                 () -> service.crearTratamiento(PROJECT_ID, RIESGO_ID,
-                        new RiesgoTratamientoRequest("Mitigacion aplicada"), null));
+                        new RiesgoTratamientoRequest("Mitigacion aplicada", java.time.LocalDate.of(2026, 12, 15)), null));
 
         assertTrue(error.getMessage().contains("al menos 1 archivo PDF"), error.getMessage());
         verify(tratamientos, never()).save(any());
@@ -89,7 +98,7 @@ class RiesgoTratamientoServiceImplTest {
 
         BadRequestException error = assertThrows(BadRequestException.class,
                 () -> service.crearTratamiento(PROJECT_ID, RIESGO_ID,
-                        new RiesgoTratamientoRequest("Mitigacion aplicada"), once));
+                        new RiesgoTratamientoRequest("Mitigacion aplicada", java.time.LocalDate.of(2026, 12, 15)), once));
 
         assertTrue(error.getMessage().contains("No se pueden adjuntar más de 10"), error.getMessage());
         verify(tratamientos, never()).save(any());
@@ -100,10 +109,11 @@ class RiesgoTratamientoServiceImplTest {
         MultipartFile[] uno = { pdf(0) };
 
         RiesgoTratamientoDTO dto = service.crearTratamiento(PROJECT_ID, RIESGO_ID,
-                new RiesgoTratamientoRequest("Mitigacion aplicada"), uno);
+                new RiesgoTratamientoRequest("Mitigacion aplicada", java.time.LocalDate.of(2026, 12, 15)), uno);
 
         assertNotNull(dto);
         assertEquals("Mitigacion aplicada", dto.comentario());
+        assertEquals(java.time.LocalDate.of(2026, 12, 15), dto.fechaMitigacion());
         verify(adjuntos, times(1)).save(any());
         verify(tratamientos, times(1)).save(any());
     }
@@ -116,7 +126,7 @@ class RiesgoTratamientoServiceImplTest {
         }
 
         RiesgoTratamientoDTO dto = service.crearTratamiento(PROJECT_ID, RIESGO_ID,
-                new RiesgoTratamientoRequest("Mitigacion aplicada"), diez);
+                new RiesgoTratamientoRequest("Mitigacion aplicada", java.time.LocalDate.of(2026, 12, 15)), diez);
 
         assertNotNull(dto);
         verify(adjuntos, times(10)).save(any());
@@ -131,7 +141,7 @@ class RiesgoTratamientoServiceImplTest {
 
         BadRequestException error = assertThrows(BadRequestException.class,
                 () -> service.crearTratamiento(PROJECT_ID, RIESGO_ID,
-                        new RiesgoTratamientoRequest("Mitigacion aplicada"), noPdf));
+                        new RiesgoTratamientoRequest("Mitigacion aplicada", java.time.LocalDate.of(2026, 12, 15)), noPdf));
 
         assertNotNull(error.getMessage());
         verify(adjuntos, never()).save(any());

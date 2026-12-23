@@ -130,7 +130,7 @@ class SeguimientoExcelGeneratorTest {
             assertEquals("MIN(1,IFERROR(Y27/Y26,0))", formula(avance, 28, 24));
 
             // Eficiencia = entregados a tiempo / entregados al corte (sin tope MIN(1,...)).
-            assertEquals("IFERROR(Y27/Y26,0)", formula(avance, 29, 24));
+            assertEquals("IFERROR(Y28/Y27,0)", formula(avance, 29, 24));
             assertEquals("Entregados a tiempo / Entregados al corte", texto(avance, 29, 25));
         }
     }
